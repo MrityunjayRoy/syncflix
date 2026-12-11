@@ -84,13 +84,13 @@ export function WatchWorkspace({
       setData(res);
       setSelectedSource(res.sources[0] ?? null);
       if (res.sources.length === 0) {
-        setError("CinePro Core returned 0 playable sources for this title.");
+        setError("No playable sources found for this title.");
       }
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : "Failed to connect to CinePro Core."
+          : "Failed to connect to stream server."
       );
     } finally {
       setLoading(false);
@@ -257,7 +257,7 @@ export function WatchWorkspace({
                 Stream Unavailable
               </p>
               <p className="mt-1 max-w-md text-xs text-muted-foreground">
-                {error} Make sure CinePro Core is running on your configured URL.
+                {error} Make sure your stream server is running on your configured URL.
               </p>
               <Button
                 onClick={loadSources}

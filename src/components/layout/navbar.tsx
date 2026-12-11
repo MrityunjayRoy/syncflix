@@ -15,7 +15,6 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { CommandSearch } from "./command-search";
-import { CoreStatusDialog } from "./core-status-dialog";
 
 const NAV_ITEMS = [
   { href: "/", label: "Discover", icon: Compass },
@@ -114,8 +113,6 @@ export function Navbar() {
                   ⌘K
                 </kbd>
               </Button>
-
-              <CoreStatusDialog />
 
               {/* Mobile Menu */}
               <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>

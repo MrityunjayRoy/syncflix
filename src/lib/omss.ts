@@ -34,7 +34,7 @@ export async function fetchCoreHealth(
     cache: "no-store",
   });
   if (!res.ok) {
-    throw new Error(`Core health check failed (${res.status})`);
+    throw new Error(`Stream server health check failed (${res.status})`);
   }
   return res.json();
 }

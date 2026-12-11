@@ -3,7 +3,6 @@ import { Suspense } from "react";
 import { Syne, Plus_Jakarta_Sans, Geist_Mono } from "next/font/google";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Navbar } from "@/components/layout/navbar";
-import { Footer } from "@/components/layout/footer";
 import "./globals.css";
 
 const syne = Syne({
@@ -24,9 +23,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "SYNCFLIX — Editorial Cinema & OMSS Streaming",
+  title: "SYNCFLIX — Editorial Cinema Streaming",
   description:
-    "Modern cinema streaming interface powered by CinePro Core and TMDB.",
+    "Modern cinema streaming interface powered by TMDB.",
 };
 
 export default function RootLayout({
@@ -45,7 +44,6 @@ export default function RootLayout({
             <Navbar />
           </Suspense>
           <main className="flex-1">{children}</main>
-          <Footer />
         </TooltipProvider>
       </body>
     </html>

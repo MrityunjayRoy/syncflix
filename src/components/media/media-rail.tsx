@@ -98,7 +98,7 @@ export function MediaRail({
         {items.map((item, idx) => (
           <div
             key={`${forcedType ?? item.media_type ?? "m"}-${item.id}`}
-            className="w-[155px] shrink-0 sm:w-[190px] lg:w-[215px]"
+            className="w-[130px] shrink-0 sm:w-[155px] lg:w-[175px]"
           >
             <MediaCard item={item} forcedType={forcedType} index={idx} />
           </div>

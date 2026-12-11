@@ -54,8 +54,8 @@ export function MediaCard({ item, forcedType, index = 0 }: MediaCardProps) {
             src={poster}
             alt={title}
             fill
-            sizes="(max-width: 640px) 45vw, (max-width: 1024px) 25vw, 220px"
-            className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]"
+            sizes="(max-width: 640px) 33vw, (max-width: 1024px) 20vw, 175px"
+            className="object-cover"
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center bg-white/[0.03] p-4 text-center text-xs text-muted-foreground">

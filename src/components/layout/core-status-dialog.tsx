@@ -36,7 +36,7 @@ export function CoreStatusDialog() {
     } catch (err) {
       setHealth(null);
       setError(
-        err instanceof Error ? err.message : "Unable to reach CinePro Core"
+        err instanceof Error ? err.message : "Unable to reach stream server"
       );
     } finally {
       setChecking(false);
@@ -71,7 +71,7 @@ export function CoreStatusDialog() {
           <button
             type="button"
             className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs font-mono text-muted-foreground transition-colors hover:border-white/20 hover:text-foreground"
-            title="CinePro Core Engine Status"
+            title="Stream Engine Status"
           />
         }
       >
@@ -85,7 +85,7 @@ export function CoreStatusDialog() {
           }`}
         />
         <span className="hidden sm:inline">
-          {checking ? "CORE..." : isOnline ? "CORE ONLINE" : "CORE OFFLINE"}
+          {checking ? "CHECKING..." : isOnline ? "ONLINE" : "OFFLINE"}
         </span>
       </DialogTrigger>
 
@@ -93,10 +93,10 @@ export function CoreStatusDialog() {
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 font-heading text-lg tracking-tight">
             <Server className="h-4 w-4 text-accent" />
-            CinePro Core (OMSS)
+            Stream Engine
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            Connect to your local or remote CinePro Core scraper instance.
+            Connect to your local or remote stream server instance.
           </DialogDescription>
         </DialogHeader>
 
@@ -131,7 +131,7 @@ export function CoreStatusDialog() {
 
           <form onSubmit={handleSave} className="space-y-2.5">
             <label className="block font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
-              Core Endpoint URL
+              Endpoint URL
             </label>
             <div className="flex gap-2">
               <Input
