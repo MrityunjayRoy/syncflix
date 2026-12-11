@@ -89,6 +89,25 @@ export interface PagedResponse<T> {
   total_results: number;
 }
 
+export async function getMediaLogo(
+  type: MediaType,
+  id: number
+): Promise<string | null> {
+  try {
+    const data = await tmdbFetch<{
+      logos?: Array<{ file_path: string; iso_639_1: string | null }>;
+    }>(`/${type}/${id}/images`, {
+      include_image_language: "en,null",
+    });
+    const logos = data.logos ?? [];
+    const preferred =
+      logos.find((l) => l.iso_639_1 === "en") ?? logos[0] ?? null;
+    return preferred ? `https://image.tmdb.org/t/p/w500${preferred.file_path}` : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function getTrending(
   mediaType: "all" | "movie" | "tv" = "all",
   timeWindow: "day" | "week" = "week"

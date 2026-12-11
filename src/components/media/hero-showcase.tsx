@@ -19,9 +19,10 @@ import { Badge } from "@/components/ui/badge";
 
 interface HeroShowcaseProps {
   items: MediaItem[];
+  logos?: Record<number, string | null>;
 }
 
-export function HeroShowcase({ items }: HeroShowcaseProps) {
+export function HeroShowcase({ items, logos }: HeroShowcaseProps) {
   const featured = React.useMemo(
     () => items.filter((i) => i.backdrop_path).slice(0, 5),
     [items]
@@ -33,6 +34,7 @@ export function HeroShowcase({ items }: HeroShowcaseProps) {
   const title = current ? getMediaTitle(current) : "";
   const year = current ? getMediaYear(current) : "";
   const backdrop = current ? tmdbBackdrop(current.backdrop_path, "original") : null;
+  const logoUrl = current ? logos?.[current.id] ?? null : null;
   const saved = useIsInWatchlist(current?.id ?? 0, type);
 
   React.useEffect(() => {
@@ -95,13 +97,24 @@ export function HeroShowcase({ items }: HeroShowcaseProps) {
             transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
             className="max-w-2xl space-y-5"
           >
-            {/* Oversized Display Title */}
-            <h1 className="font-heading text-4xl font-extrabold leading-[1.02] tracking-tight text-foreground sm:text-6xl lg:text-7xl">
-              {title}
-            </h1>
+            {/* Title Logo or Fallback Text */}
+            {logoUrl ? (
+              <Image
+                src={logoUrl}
+                alt={title}
+                width={420}
+                height={140}
+                priority
+                className="max-h-24 max-w-[300px] w-auto object-contain object-left sm:max-h-32 sm:max-w-[440px]"
+              />
+            ) : (
+              <h1 className="font-heading text-4xl font-extrabold leading-[1.02] tracking-tight text-foreground sm:text-6xl lg:text-7xl">
+                {title}
+              </h1>
+            )}
 
             {/* Overview */}
-            <p className="line-clamp-3 max-w-xl text-sm leading-relaxed text-white/75 sm:text-base">
+            <p className="line-clamp-3 max-w-xl text-sm font-medium leading-relaxed text-white/85 sm:text-base">
               {current.overview}
             </p>
 

@@ -3,7 +3,6 @@
 import * as React from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { motion } from "framer-motion";
 import { Bookmark, Check, Play, Star } from "lucide-react";
 import type { MediaItem, MediaType } from "@/lib/types";
 import { getMediaTitle, getMediaType, getMediaYear, tmdbPoster } from "@/lib/tmdb";
@@ -22,6 +21,7 @@ export function MediaCard({ item, forcedType, index = 0 }: MediaCardProps) {
   const year = getMediaYear(item);
   const poster = tmdbPoster(item.poster_path, "w500");
   const saved = useIsInWatchlist(item.id, type);
+  const [loaded, setLoaded] = React.useState(false);
 
   const handleToggleWatchlist = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -38,25 +38,27 @@ export function MediaCard({ item, forcedType, index = 0 }: MediaCardProps) {
   };
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 16 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-40px" }}
-      transition={{ duration: 0.45, delay: Math.min(index * 0.04, 0.28) }}
-      className="group relative flex flex-col transition-transform duration-300 ease-in hover:-translate-y-1.5"
-    >
+    <div className="group relative flex flex-col transition-transform duration-300 ease-in hover:-translate-y-1.5">
       <Link
         href={`/${type}/${item.id}`}
         className="relative aspect-[2/3] w-full overflow-hidden rounded-xl border border-white/8 bg-[#0e0e14] transition-[border-color,box-shadow] duration-300 group-hover:border-accent/40 group-hover:shadow-[0_16px_40px_-12px_rgba(255,255,255,0.14)]"
       >
         {poster ? (
-          <Image
-            src={poster}
-            alt={title}
-            fill
-            sizes="(max-width: 640px) 33vw, (max-width: 1024px) 20vw, 175px"
-            className="object-cover"
-          />
+          <>
+            {!loaded && (
+              <div className="absolute inset-0 animate-pulse bg-white/[0.06]" />
+            )}
+            <Image
+              src={poster}
+              alt={title}
+              fill
+              sizes="(max-width: 640px) 33vw, (max-width: 1024px) 20vw, 175px"
+              onLoad={() => setLoaded(true)}
+              className={`object-cover transition-opacity duration-300 ${
+                loaded ? "opacity-100" : "opacity-0"
+              }`}
+            />
+          </>
         ) : (
           <div className="flex h-full w-full items-center justify-center bg-white/[0.03] p-4 text-center text-xs text-muted-foreground">
             {title}
@@ -108,6 +110,6 @@ export function MediaCard({ item, forcedType, index = 0 }: MediaCardProps) {
           {title}
         </Link>
       </div>
-    </motion.div>
+    </div>
   );
 }

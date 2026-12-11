@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { Clock, Play, Star } from "lucide-react";
 import {
   getMovieDetail,
+  getMediaLogo,
   tmdbBackdrop,
   tmdbPoster,
   tmdbProfile,
@@ -20,7 +21,10 @@ interface MoviePageProps {
 
 async function MovieDetailContent({ params }: MoviePageProps) {
   const { id } = await params;
-  const movie = await getMovieDetail(id).catch(() => null);
+  const [movie, logoUrl] = await Promise.all([
+    getMovieDetail(id).catch(() => null),
+    getMediaLogo("movie", Number(id)),
+  ]);
   if (!movie) notFound();
 
   const backdrop = tmdbBackdrop(movie.backdrop_path, "original");
@@ -34,9 +38,9 @@ async function MovieDetailContent({ params }: MoviePageProps) {
   return (
     <div className="pb-16">
       {/* Hero Backdrop */}
-      <section className="relative flex min-h-[75vh] items-end border-b border-white/8 pt-32 pb-14">
+      <section className="relative isolate flex min-h-[75vh] items-end pt-32 pb-14">
         {backdrop && (
-          <div className="absolute inset-0 -z-10">
+          <div className="absolute inset-0 z-0">
             <Image
               src={backdrop}
               alt={movie.title ?? "Movie backdrop"}
@@ -45,25 +49,27 @@ async function MovieDetailContent({ params }: MoviePageProps) {
               sizes="100vw"
               className="object-cover"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#060608] via-[#060608]/70 to-[#060608]/35" />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#060608] via-[#060608]/60 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#060608] via-transparent to-transparent" />
           </div>
         )}
 
-        <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-8 px-4 sm:px-8 md:flex-row md:items-end">
-          {poster && (
-            <div className="relative hidden aspect-[2/3] w-56 shrink-0 overflow-hidden rounded-2xl border border-white/15 shadow-2xl md:block lg:w-64">
-              <Image
-                src={poster}
-                alt={movie.title ?? "Poster"}
-                fill
-                sizes="256px"
-                className="object-cover"
-              />
-            </div>
-          )}
-
+        <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-col gap-8 px-4 sm:px-8 md:flex-row md:items-end">
           <div className="max-w-2xl space-y-5">
+            {logoUrl ? (
+              <Image
+                src={logoUrl}
+                alt={movie.title ?? "Movie title"}
+                width={440}
+                height={140}
+                priority
+                className="max-h-32 max-w-[360px] w-auto object-contain object-left sm:max-h-44 sm:max-w-[540px]"
+              />
+            ) : (
+              <h1 className="font-heading text-4xl font-extrabold leading-[1.04] tracking-tight sm:text-6xl">
+                {movie.title}
+              </h1>
+            )}
+
             <div className="flex flex-wrap items-center gap-2.5">
               <Badge className="border-accent/40 bg-accent/15 font-mono text-[10px] uppercase tracking-widest text-accent">
                 Feature Film
@@ -87,20 +93,6 @@ async function MovieDetailContent({ params }: MoviePageProps) {
               )}
             </div>
 
-            <h1 className="font-heading text-4xl font-extrabold leading-[1.04] tracking-tight sm:text-6xl">
-              {movie.title}
-            </h1>
-
-            {movie.tagline && (
-              <p className="font-mono text-xs italic tracking-wide text-accent/90">
-                &ldquo;{movie.tagline}&rdquo;
-              </p>
-            )}
-
-            <p className="text-sm leading-relaxed text-white/80 sm:text-base">
-              {movie.overview}
-            </p>
-
             <div className="flex flex-wrap gap-2">
               {movie.genres?.map((g) => (
                 <Link
@@ -113,7 +105,7 @@ async function MovieDetailContent({ params }: MoviePageProps) {
               ))}
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 pt-2">
+            <div className="flex flex-wrap items-center gap-3 pt-1">
               <Button
                 render={<Link href={`/watch/movie/${movie.id}`} />}
                 size="lg"
@@ -133,6 +125,16 @@ async function MovieDetailContent({ params }: MoviePageProps) {
                 year={year}
               />
             </div>
+
+            {movie.tagline && (
+              <p className="font-mono text-xs italic tracking-wide text-accent/90">
+                &ldquo;{movie.tagline}&rdquo;
+              </p>
+            )}
+
+            <p className="text-sm font-medium leading-relaxed text-white/90 sm:text-base">
+              {movie.overview}
+            </p>
           </div>
         </div>
       </section>

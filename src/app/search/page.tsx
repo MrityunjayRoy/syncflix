@@ -16,20 +16,33 @@ async function SearchResults({ searchParams }: SearchPageProps) {
 
   return (
     <div className="mx-auto max-w-[1440px] px-4 pt-28 pb-16 sm:px-8">
-      <div className="mb-8 border-b border-white/8 pb-6">
-        <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-widest text-accent">
-          <Search className="h-3.5 w-3.5" />
-          Search Results
-        </div>
-        <h1 className="mt-2 font-heading text-3xl font-bold tracking-tight sm:text-4xl">
+      <div className="mb-8 space-y-4">
+        <h1 className="font-heading text-3xl font-bold tracking-tight sm:text-4xl">
           {query ? (
             <>
               Results for <span className="text-accent">&ldquo;{query}&rdquo;</span>
             </>
           ) : (
-            "Search the Catalog"
+            "Search"
           )}
         </h1>
+
+        <form action="/search" method="GET" className="relative max-w-xl">
+          <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <input
+            type="search"
+            name="q"
+            defaultValue={query}
+            placeholder="Search movies and series..."
+            className="h-11 w-full rounded-full border border-white/12 bg-white/[0.04] pr-24 pl-11 text-sm text-foreground placeholder:text-muted-foreground focus:border-accent/50 focus:outline-none"
+          />
+          <button
+            type="submit"
+            className="absolute top-1.5 right-1.5 h-8 rounded-full bg-accent px-4 text-xs font-semibold text-accent-foreground transition-opacity hover:opacity-90"
+          >
+            Search
+          </button>
+        </form>
       </div>
 
       {!query && (

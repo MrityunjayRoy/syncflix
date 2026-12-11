@@ -4,6 +4,8 @@ import {
   getPopular,
   getTopRated,
   getTrending,
+  getMediaLogo,
+  getMediaType,
 } from "@/lib/tmdb";
 import { HeroShowcase } from "@/components/media/hero-showcase";
 import { MediaRail } from "@/components/media/media-rail";
@@ -19,9 +21,18 @@ async function HomeContent() {
     getTopRated("tv", 1),
   ]);
 
+  const featured = trending.filter((i) => i.backdrop_path).slice(0, 5);
+  const logoEntries = await Promise.all(
+    featured.map(async (item) => [
+      item.id,
+      await getMediaLogo(getMediaType(item), item.id),
+    ] as const)
+  );
+  const logos = Object.fromEntries(logoEntries);
+
   return (
     <>
-      <HeroShowcase items={trending} />
+      <HeroShowcase items={trending} logos={logos} />
 
       <div className="space-y-2 pb-10">
         <ContinueWatchingRail />

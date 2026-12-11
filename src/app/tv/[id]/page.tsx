@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { Play, Star, Tv } from "lucide-react";
 import {
   getTvDetail,
+  getMediaLogo,
   tmdbBackdrop,
   tmdbPoster,
   tmdbProfile,
@@ -21,7 +22,10 @@ interface TvPageProps {
 
 async function TvDetailContent({ params }: TvPageProps) {
   const { id } = await params;
-  const show = await getTvDetail(id).catch(() => null);
+  const [show, logoUrl] = await Promise.all([
+    getTvDetail(id).catch(() => null),
+    getMediaLogo("tv", Number(id)),
+  ]);
   if (!show) notFound();
 
   const backdrop = tmdbBackdrop(show.backdrop_path, "original");
@@ -35,9 +39,9 @@ async function TvDetailContent({ params }: TvPageProps) {
   return (
     <div className="pb-16">
       {/* Hero Backdrop */}
-      <section className="relative flex min-h-[75vh] items-end border-b border-white/8 pt-32 pb-14">
+      <section className="relative isolate flex min-h-[75vh] items-end pt-32 pb-14">
         {backdrop && (
-          <div className="absolute inset-0 -z-10">
+          <div className="absolute inset-0 z-0">
             <Image
               src={backdrop}
               alt={show.name ?? "Series backdrop"}
@@ -46,12 +50,11 @@ async function TvDetailContent({ params }: TvPageProps) {
               sizes="100vw"
               className="object-cover"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#060608] via-[#060608]/70 to-[#060608]/35" />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#060608] via-[#060608]/60 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#060608] via-transparent to-transparent" />
           </div>
         )}
 
-        <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-8 px-4 sm:px-8 md:flex-row md:items-end">
+        <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-col gap-8 px-4 sm:px-8 md:flex-row md:items-end">
           {poster && (
             <div className="relative hidden aspect-[2/3] w-56 shrink-0 overflow-hidden rounded-2xl border border-white/15 shadow-2xl md:block lg:w-64">
               <Image
@@ -86,9 +89,20 @@ async function TvDetailContent({ params }: TvPageProps) {
               )}
             </div>
 
-            <h1 className="font-heading text-4xl font-extrabold leading-[1.04] tracking-tight sm:text-6xl">
-              {show.name}
-            </h1>
+            {logoUrl ? (
+              <Image
+                src={logoUrl}
+                alt={show.name ?? "Series title"}
+                width={440}
+                height={140}
+                priority
+                className="max-h-24 max-w-[300px] w-auto object-contain object-left sm:max-h-32 sm:max-w-[440px]"
+              />
+            ) : (
+              <h1 className="font-heading text-4xl font-extrabold leading-[1.04] tracking-tight sm:text-6xl">
+                {show.name}
+              </h1>
+            )}
 
             {show.tagline && (
               <p className="font-mono text-xs italic tracking-wide text-accent/90">
