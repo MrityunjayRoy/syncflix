@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { usePathname } from "next/navigation";
 import Hls from "hls.js";
 import {
   Captions,
@@ -49,6 +50,10 @@ export function VideoPlayer({
   onStreamError,
 }: VideoPlayerProps) {
   const containerRef = React.useRef<HTMLDivElement>(null);
+  const pathname = usePathname();
+  const mountPathRef = React.useRef(pathname);
+  const isRouteActive = pathname === mountPathRef.current;
+
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const hlsRef = React.useRef<Hls | null>(null);
 
@@ -110,10 +115,35 @@ export function VideoPlayer({
     };
   }, [activeSubIdx, subtitles]);
 
+  // Stop playback immediately if route changes (even when Next.js keeps component cached) or page hides
+  React.useEffect(() => {
+    const stopPlayback = () => {
+      if (hlsRef.current) {
+        hlsRef.current.destroy();
+        hlsRef.current = null;
+      }
+      const video = videoRef.current;
+      if (video) {
+        video.pause();
+        video.removeAttribute("src");
+        video.load();
+      }
+    };
+
+    if (!isRouteActive) {
+      stopPlayback();
+    }
+
+    window.addEventListener("pagehide", stopPlayback);
+    return () => {
+      window.removeEventListener("pagehide", stopPlayback);
+    };
+  }, [isRouteActive]);
+
   // Attach HLS or native source
   React.useEffect(() => {
     const video = videoRef.current;
-    if (!video || !source || source.type === "embed") return;
+    if (!video || !source || source.type === "embed" || !isRouteActive) return;
 
     if (hlsRef.current) {
       hlsRef.current.destroy();
@@ -154,8 +184,11 @@ export function VideoPlayer({
         hlsRef.current.destroy();
         hlsRef.current = null;
       }
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
     };
-  }, [source, onStreamError]);
+  }, [source, onStreamError, isRouteActive]);
 
   // Fullscreen listener
   React.useEffect(() => {
@@ -239,13 +272,15 @@ export function VideoPlayer({
   if (source.type === "embed") {
     return (
       <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-white/10 bg-black">
-        <iframe
-          src={source.url}
-          className="h-full w-full"
-          allowFullScreen
-          allow="autoplay; fullscreen; picture-in-picture"
-          referrerPolicy="no-referrer"
-        />
+        {isRouteActive && (
+          <iframe
+            src={source.url}
+            className="h-full w-full"
+            allowFullScreen
+            allow="autoplay; fullscreen; picture-in-picture"
+            referrerPolicy="no-referrer"
+          />
+        )}
       </div>
     );
   }

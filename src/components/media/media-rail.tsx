@@ -41,19 +41,8 @@ export function MediaRail({
   return (
     <section className="relative mx-auto max-w-[1440px] px-4 py-8 sm:px-8">
       {/* Editorial Section Header */}
-      <div className="mb-6 flex items-end justify-between gap-4 border-b border-white/8 pb-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2.5">
-            <span className="font-mono text-[11px] tracking-widest text-accent">
-              {indexLabel}
-            </span>
-            <span className="h-px w-6 bg-white/15" />
-            {subtitle && (
-              <span className="font-mono text-[11px] uppercase tracking-widest text-muted-foreground">
-                {subtitle}
-              </span>
-            )}
-          </div>
+      <div className="mb-6 flex items-end justify-between gap-4">
+        <div>
           <h2 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             {title}
           </h2>

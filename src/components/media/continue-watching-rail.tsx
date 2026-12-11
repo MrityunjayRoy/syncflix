@@ -15,17 +15,8 @@ export function ContinueWatchingRail() {
 
   return (
     <section className="mx-auto max-w-[1440px] px-4 pt-10 pb-4 sm:px-8">
-      <div className="mb-5 flex items-end justify-between border-b border-white/8 pb-3">
+      <div className="mb-5 flex items-end justify-between">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-[11px] tracking-widest text-accent">
-              00
-            </span>
-            <span className="h-px w-6 bg-white/15" />
-            <span className="font-mono text-[11px] uppercase tracking-widest text-muted-foreground">
-              Resume Playback
-            </span>
-          </div>
           <h2 className="font-heading text-2xl font-bold tracking-tight">
             Continue Watching
           </h2>

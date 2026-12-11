@@ -17,7 +17,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "SYNCFLIX",
+  title: "Syncflix - Absolute cinema",
   description:
     "Modern cinema streaming interface powered by TMDB.",
 };
