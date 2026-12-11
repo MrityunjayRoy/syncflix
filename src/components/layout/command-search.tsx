@@ -148,7 +148,7 @@ export function CommandSearch({ open, onOpenChange }: CommandSearchProps) {
                 const type = getMediaType(item);
                 const title = getMediaTitle(item);
                 const year = getMediaYear(item);
-                const poster = tmdbPoster(item.poster_path, "w185");
+                const poster = tmdbPoster(item.poster_path, "w342");
 
                 return (
                   <button
