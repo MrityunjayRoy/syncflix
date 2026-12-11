@@ -58,16 +58,16 @@ export function HeroShowcase({ items }: HeroShowcaseProps) {
   };
 
   return (
-    <section className="relative flex min-h-[84vh] w-full items-end overflow-hidden border-b border-white/8 pt-28 pb-16 sm:min-h-[88vh] sm:pb-20">
-      {/* Background Backdrop Crossfade */}
-      <AnimatePresence mode="wait">
+    <section className="relative isolate flex min-h-[84vh] w-full items-end overflow-hidden pt-28 pb-16 sm:min-h-[88vh] sm:pb-20">
+      {/* Background Backdrop Slide */}
+      <AnimatePresence initial={false}>
         <motion.div
           key={current.id}
-          initial={{ opacity: 0, scale: 1.05 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
-          className="absolute inset-0 -z-10"
+          initial={{ x: "100%" }}
+          animate={{ x: 0 }}
+          exit={{ x: "-100%" }}
+          transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+          className="absolute inset-0 z-0"
         >
           {backdrop && (
             <Image
@@ -79,42 +79,22 @@ export function HeroShowcase({ items }: HeroShowcaseProps) {
               className="object-cover object-center"
             />
           )}
-          {/* Multi-layered editorial obsidian vignette */}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#060608] via-[#060608]/55 to-[#060608]/30" />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#060608] via-[#060608]/65 to-transparent" />
-          <div className="absolute inset-0 film-grain opacity-50" />
+          {/* Bottom fade into page background */}
+          <div className="absolute inset-0 bg-gradient-to-t from-[#060608] via-transparent to-transparent" />
         </motion.div>
       </AnimatePresence>
 
       {/* Content */}
-      <div className="mx-auto flex w-full max-w-[1440px] flex-col justify-between gap-10 px-4 sm:px-8 lg:flex-row lg:items-end">
-        <AnimatePresence mode="wait">
+      <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-col justify-between gap-10 px-4 sm:px-8 lg:flex-row lg:items-end">
+        <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={current.id}
-            initial={{ opacity: 0, y: 24 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -12 }}
-            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+            initial={{ x: 48, opacity: 0 }}
+            animate={{ x: 0, opacity: 1 }}
+            exit={{ x: -48, opacity: 0 }}
+            transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
             className="max-w-2xl space-y-5"
           >
-            {/* Meta row */}
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Badge className="border-accent/40 bg-accent/15 font-mono text-[10px] uppercase tracking-widest text-accent">
-                Featured {type === "movie" ? "Film" : "Series"}
-              </Badge>
-              {year && (
-                <span className="font-mono text-xs text-muted-foreground">
-                  {year}
-                </span>
-              )}
-              {current.vote_average > 0 && (
-                <span className="inline-flex items-center gap-1 font-mono text-xs text-accent">
-                  <Star className="h-3 w-3 fill-accent text-accent" />
-                  {current.vote_average.toFixed(1)}
-                </span>
-              )}
-            </div>
-
             {/* Oversized Display Title */}
             <h1 className="font-heading text-4xl font-extrabold leading-[1.02] tracking-tight text-foreground sm:text-6xl lg:text-7xl">
               {title}
@@ -163,7 +143,7 @@ export function HeroShowcase({ items }: HeroShowcaseProps) {
           </motion.div>
         </AnimatePresence>
 
-        {/* Architectural Slide Selector */}
+        {/* Dot Pagination */}
         <div className="flex items-center gap-2 self-start lg:self-end">
           {featured.map((item, idx) => {
             const isActive = idx === activeIdx;
@@ -172,29 +152,14 @@ export function HeroShowcase({ items }: HeroShowcaseProps) {
                 key={item.id}
                 type="button"
                 onClick={() => setActiveIdx(idx)}
-                className={`group relative flex flex-col items-start gap-1.5 rounded-lg border px-3 py-2 text-left transition-all ${
+                aria-label={`Show slide ${idx + 1}: ${getMediaTitle(item)}`}
+                aria-current={isActive ? "true" : undefined}
+                className={`h-2 rounded-full transition-all duration-300 ${
                   isActive
-                    ? "border-accent/50 bg-white/[0.08]"
-                    : "border-white/10 bg-black/40 hover:border-white/25"
+                    ? "w-6 bg-accent"
+                    : "w-2 bg-white/30 hover:bg-white/60"
                 }`}
-              >
-                <span
-                  className={`font-mono text-[10px] ${
-                    isActive ? "text-accent" : "text-muted-foreground"
-                  }`}
-                >
-                  0{idx + 1}
-                </span>
-                <span className="hidden max-w-[90px] truncate text-[11px] font-medium text-foreground sm:block">
-                  {getMediaTitle(item)}
-                </span>
-                {isActive && (
-                  <motion.div
-                    layoutId="hero-slide-bar"
-                    className="h-0.5 w-full rounded-full bg-accent"
-                  />
-                )}
-              </button>
+              />
             );
           })}
         </div>

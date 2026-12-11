@@ -43,11 +43,11 @@ export function MediaCard({ item, forcedType, index = 0 }: MediaCardProps) {
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-40px" }}
       transition={{ duration: 0.45, delay: Math.min(index * 0.04, 0.28) }}
-      className="group relative flex flex-col"
+      className="group relative flex flex-col transition-transform duration-300 ease-in hover:-translate-y-1.5"
     >
       <Link
         href={`/${type}/${item.id}`}
-        className="relative aspect-[2/3] w-full overflow-hidden rounded-xl border border-white/8 bg-[#0e0e14] transition-all duration-500 group-hover:border-accent/40 group-hover:shadow-[0_20px_50px_-15px_rgba(229,192,123,0.18)]"
+        className="relative aspect-[2/3] w-full overflow-hidden rounded-xl border border-white/8 bg-[#0e0e14] transition-[border-color,box-shadow] duration-300 group-hover:border-accent/40 group-hover:shadow-[0_16px_40px_-12px_rgba(255,255,255,0.14)]"
       >
         {poster ? (
           <Image
@@ -68,8 +68,8 @@ export function MediaCard({ item, forcedType, index = 0 }: MediaCardProps) {
 
         {/* Top-left rating */}
         {item.vote_average > 0 && (
-          <div className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full border border-white/10 bg-black/65 px-2 py-0.5 font-mono text-[10px] text-accent backdrop-blur-md">
-            <Star className="h-2.5 w-2.5 fill-accent text-accent" />
+          <div className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full border border-white/10 bg-black/65 px-2 py-0.5 font-sans text-[11px] font-medium text-white opacity-0 backdrop-blur-md transition-opacity duration-300 group-hover:opacity-100">
+            <Star className="h-2.5 w-2.5 fill-yellow-400 text-yellow-400" />
             {item.vote_average.toFixed(1)}
           </div>
         )}
@@ -100,18 +100,13 @@ export function MediaCard({ item, forcedType, index = 0 }: MediaCardProps) {
         </div>
       </Link>
 
-      <div className="mt-2.5 space-y-0.5 px-0.5">
+      <div className="mt-2 px-0.5">
         <Link
           href={`/${type}/${item.id}`}
-          className="block truncate text-sm font-medium text-foreground transition-colors group-hover:text-accent"
+          className="block truncate text-sm font-bold text-foreground transition-colors group-hover:text-accent"
         >
           {title}
         </Link>
-        <div className="flex items-center gap-2 font-mono text-[11px] text-muted-foreground">
-          {year && <span>{year}</span>}
-          {year && <span className="text-white/20">•</span>}
-          <span className="uppercase">{type === "movie" ? "Movie" : "Series"}</span>
-        </div>
       </div>
     </motion.div>
   );

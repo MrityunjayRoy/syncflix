@@ -93,7 +93,7 @@ export function MediaRail({
       {/* Horizontal Rail */}
       <div
         ref={scrollRef}
-        className="no-scrollbar flex gap-4 overflow-x-auto pb-2 sm:gap-5"
+        className="no-scrollbar flex gap-4 overflow-x-auto overflow-y-hidden py-2 sm:gap-5"
       >
         {items.map((item, idx) => (
           <div

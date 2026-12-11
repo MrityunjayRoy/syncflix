@@ -1,15 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Syne, Plus_Jakarta_Sans, Geist_Mono } from "next/font/google";
+import { Plus_Jakarta_Sans, Geist_Mono } from "next/font/google";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Navbar } from "@/components/layout/navbar";
 import "./globals.css";
-
-const syne = Syne({
-  variable: "--font-display",
-  subsets: ["latin"],
-  weight: ["600", "700", "800"],
-});
 
 const jakartaSans = Plus_Jakarta_Sans({
   variable: "--font-sans",
@@ -23,7 +17,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "SYNCFLIX — Editorial Cinema Streaming",
+  title: "SYNCFLIX",
   description:
     "Modern cinema streaming interface powered by TMDB.",
 };
@@ -36,7 +30,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${syne.variable} ${jakartaSans.variable} ${geistMono.variable} dark h-full`}
+      className={`${jakartaSans.variable} ${geistMono.variable} dark h-full`}
     >
       <body className="min-h-full flex flex-col bg-background text-foreground antialiased">
         <TooltipProvider>

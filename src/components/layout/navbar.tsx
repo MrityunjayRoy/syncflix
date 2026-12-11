@@ -47,10 +47,10 @@ export function Navbar() {
         <div className="mx-auto max-w-[1440px] px-4 sm:px-8">
           <div
             className={cn(
-              "flex items-center justify-between rounded-full px-4 py-2.5 transition-all duration-500 sm:px-6",
+              "flex items-center justify-between px-4 py-2.5 transition-all duration-500 sm:px-6",
               scrolled
-                ? "glass-surface border border-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.65)]"
-                : "border border-transparent bg-gradient-to-b from-black/60 to-transparent"
+                ? "glass-surface rounded-2xl border border-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.65)]"
+                : "rounded-none border border-transparent bg-transparent"
             )}
           >
             {/* Brand */}
