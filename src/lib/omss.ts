@@ -2,7 +2,7 @@ import type { HealthResponse, SourceResponse } from "./types";
 
 const DEFAULT_CORE_URL =
   process.env.NEXT_PUBLIC_CORE_URL?.replace(/\/+$/, "") ||
-  "http://localhost:4000";
+  "https://syncflix-core.vercel.app";
 
 const CORE_URL_STORAGE_KEY = "syncflix_core_url";
 

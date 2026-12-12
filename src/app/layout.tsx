@@ -1,8 +1,9 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { Plus_Jakarta_Sans, Geist_Mono } from "next/font/google";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Navbar } from "@/components/layout/navbar";
+import { RegisterSW } from "@/components/pwa/register-sw";
 import "./globals.css";
 
 const jakartaSans = Plus_Jakarta_Sans({
@@ -20,6 +21,18 @@ export const metadata: Metadata = {
   title: "Syncflix - Absolute cinema",
   description:
     "Modern cinema streaming interface powered by TMDB.",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "Syncflix",
+  },
+  icons: {
+    apple: "/apple-touch-icon.png",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#09090b",
 };
 
 export default function RootLayout({
@@ -39,6 +52,7 @@ export default function RootLayout({
             <Navbar />
           </Suspense>
           <main className="flex-1">{children}</main>
+          <RegisterSW />
         </TooltipProvider>
       </body>
     </html>

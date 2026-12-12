@@ -137,7 +137,7 @@ export function CoreStatusDialog() {
               <Input
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
-                placeholder="http://localhost:4000"
+                placeholder="https://syncflix-core.vercel.app"
                 className="border-white/10 bg-white/[0.03] font-mono text-xs"
               />
               <Button type="submit" size="sm" variant="secondary">
