@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { connection } from "next/server";
 import Link from "next/link";
 import { discoverMedia, getGenres } from "@/lib/tmdb";
 import type { MediaType } from "@/lib/types";
@@ -22,6 +23,7 @@ const SORT_OPTIONS = [
 ];
 
 async function BrowseContent({ searchParams }: BrowsePageProps) {
+  await connection();
   const params = await searchParams;
   const type: MediaType = params.type === "tv" ? "tv" : "movie";
   const genreId = params.genre || "";

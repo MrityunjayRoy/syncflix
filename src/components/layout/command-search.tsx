@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { Film, Tv, Search, Star, ArrowUpRight, Loader2 } from "lucide-react";
+import { Film, Tv, Search, Star, ArrowUpRight, Loader2, Tag } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -12,8 +12,55 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
-import type { MediaItem } from "@/lib/types";
+import type { MediaItem, Genre } from "@/lib/types";
 import { getMediaTitle, getMediaType, getMediaYear, tmdbPoster } from "@/lib/tmdb";
+
+const MOVIE_GENRES: Genre[] = [
+  { id: 28, name: "Action" },
+  { id: 12, name: "Adventure" },
+  { id: 16, name: "Animation" },
+  { id: 35, name: "Comedy" },
+  { id: 80, name: "Crime" },
+  { id: 99, name: "Documentary" },
+  { id: 18, name: "Drama" },
+  { id: 10751, name: "Family" },
+  { id: 14, name: "Fantasy" },
+  { id: 36, name: "History" },
+  { id: 27, name: "Horror" },
+  { id: 10402, name: "Music" },
+  { id: 9648, name: "Mystery" },
+  { id: 10749, name: "Romance" },
+  { id: 878, name: "Science Fiction" },
+  { id: 10770, name: "TV Movie" },
+  { id: 53, name: "Thriller" },
+  { id: 10752, name: "War" },
+  { id: 37, name: "Western" },
+];
+
+const TV_GENRES: Genre[] = [
+  { id: 10759, name: "Action & Adventure" },
+  { id: 16, name: "Animation" },
+  { id: 35, name: "Comedy" },
+  { id: 80, name: "Crime" },
+  { id: 99, name: "Documentary" },
+  { id: 18, name: "Drama" },
+  { id: 10751, name: "Family" },
+  { id: 10762, name: "Kids" },
+  { id: 9648, name: "Mystery" },
+  { id: 10763, name: "News" },
+  { id: 10764, name: "Reality" },
+  { id: 10765, name: "Sci-Fi & Fantasy" },
+  { id: 10766, name: "Soap" },
+  { id: 10767, name: "Talk" },
+  { id: 10768, name: "War & Politics" },
+  { id: 37, name: "Western" },
+];
+
+interface GenreMatch {
+  id: number;
+  label: string;
+  mediaType: "movie" | "tv";
+}
 
 interface CommandSearchProps {
   open: boolean;
@@ -66,6 +113,32 @@ export function CommandSearch({ open, onOpenChange }: CommandSearchProps) {
     };
   }, [query]);
 
+  const genreMatches = React.useMemo<GenreMatch[]>(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    const movies: GenreMatch[] = MOVIE_GENRES.filter((g) =>
+      g.name.toLowerCase().includes(q)
+    ).map((g) => ({
+      id: g.id,
+      label: `${g.name} Movies`,
+      mediaType: "movie",
+    }));
+    const tv: GenreMatch[] = TV_GENRES.filter((g) =>
+      g.name.toLowerCase().includes(q)
+    ).map((g) => ({
+      id: g.id,
+      label: `${g.name} Series`,
+      mediaType: "tv",
+    }));
+    return [...movies, ...tv].slice(0, 6);
+  }, [query]);
+
+  const handleSelectGenre = (genre: GenreMatch) => {
+    onOpenChange(false);
+    setQuery("");
+    router.push(`/browse?type=${genre.mediaType}&genre=${genre.id}`);
+  };
+
   const handleSelect = (item: MediaItem) => {
     const type = getMediaType(item);
     onOpenChange(false);
@@ -96,7 +169,7 @@ export function CommandSearch({ open, onOpenChange }: CommandSearchProps) {
           <input
             autoFocus
             type="text"
-            placeholder="Search films, series, directors..."
+            placeholder="Search films, series, genres..."
             value={query}
             onChange={(e) => {
               const val = e.target.value;
@@ -133,10 +206,42 @@ export function CommandSearch({ open, onOpenChange }: CommandSearchProps) {
             </div>
           )}
 
-          {!loading && query.trim() && results.length === 0 && (
+          {!loading && query.trim() && results.length === 0 && genreMatches.length === 0 && (
             <p className="py-8 text-center text-sm text-muted-foreground">
               No titles found for &ldquo;{query}&rdquo;.
             </p>
+          )}
+
+          {genreMatches.length > 0 && (
+            <div className="mb-2 space-y-1">
+              <p className="px-2 py-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                Genres
+              </p>
+              {genreMatches.map((genre) => (
+                <button
+                  key={`${genre.mediaType}-${genre.id}`}
+                  type="button"
+                  onClick={() => handleSelectGenre(genre)}
+                  className="group flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-white/[0.06]"
+                >
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-white/5 text-accent">
+                    <Tag className="h-3.5 w-3.5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-foreground">
+                      {genre.label}
+                    </p>
+                  </div>
+                  <Badge
+                    variant="outline"
+                    className="h-4 border-white/10 px-1.5 text-[10px] uppercase tracking-wider text-muted-foreground"
+                  >
+                    {genre.mediaType === "movie" ? "Film" : "Series"}
+                  </Badge>
+                  <ArrowUpRight className="h-4 w-4 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+                </button>
+              ))}
+            </div>
           )}
 
           {!loading && results.length > 0 && (
