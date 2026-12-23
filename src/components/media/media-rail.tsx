@@ -39,9 +39,9 @@ export function MediaRail({
   if (!items || items.length === 0) return null;
 
   return (
-    <section className="relative mx-auto max-w-[1440px] px-4 py-8 sm:px-8">
+    <section className="relative mx-auto max-w-[1440px] px-4 py-4 sm:px-8">
       {/* Editorial Section Header */}
-      <div className="mb-6 flex items-end justify-between gap-4">
+      <div className="mb-3.5 flex items-end justify-between gap-4">
         <div>
           <h2 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             {title}
@@ -82,7 +82,7 @@ export function MediaRail({
       {/* Horizontal Rail */}
       <div
         ref={scrollRef}
-        className="no-scrollbar flex gap-4 overflow-x-auto overflow-y-hidden py-2 sm:gap-5"
+        className="no-scrollbar flex gap-3 overflow-x-auto overflow-y-hidden py-1 sm:gap-3.5"
       >
         {items.map((item, idx) => (
           <div

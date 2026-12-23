@@ -45,7 +45,7 @@ export default function WatchlistPage() {
           </Button>
         </div>
       ) : (
-        <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 sm:gap-5">
+        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 sm:gap-3.5">
           {items.map((item) => {
             const poster = tmdbPoster(item.posterPath, "w500");
             return (

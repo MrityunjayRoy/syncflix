@@ -54,7 +54,7 @@ async function TvDetailContent({ params }: TvPageProps) {
           </div>
         )}
 
-        <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-col gap-8 px-4 sm:px-8 md:flex-row md:items-end">
+        <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-col gap-5 px-4 sm:px-8 md:flex-row md:items-end">
           {poster && (
             <div className="relative hidden aspect-[2/3] w-56 shrink-0 overflow-hidden rounded-2xl border border-white/15 shadow-2xl md:block lg:w-64">
               <Image
@@ -67,7 +67,7 @@ async function TvDetailContent({ params }: TvPageProps) {
             </div>
           )}
 
-          <div className="max-w-2xl space-y-5">
+          <div className="max-w-2xl space-y-3.5">
             <div className="flex flex-wrap items-center gap-2.5">
               <Badge className="border-accent/40 bg-accent/15 font-mono text-[10px] uppercase tracking-widest text-accent">
                 Television Series
@@ -155,7 +155,7 @@ async function TvDetailContent({ params }: TvPageProps) {
 
       {/* Cast */}
       {cast.length > 0 && (
-        <section className="mx-auto max-w-[1440px] px-4 py-10 sm:px-8">
+        <section className="mx-auto max-w-[1440px] px-4 py-5 sm:px-8">
           <div className="mb-5 border-b border-white/8 pb-3">
             <span className="font-mono text-[11px] uppercase tracking-widest text-accent">
               Ensemble

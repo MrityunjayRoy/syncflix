@@ -53,8 +53,8 @@ async function MovieDetailContent({ params }: MoviePageProps) {
           </div>
         )}
 
-        <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-col gap-8 px-4 sm:px-8 md:flex-row md:items-end">
-          <div className="max-w-2xl space-y-5">
+        <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-col gap-5 px-4 sm:px-8 md:flex-row md:items-end">
+          <div className="max-w-2xl space-y-3.5">
             {logoUrl ? (
               <Image
                 src={logoUrl}
@@ -141,7 +141,7 @@ async function MovieDetailContent({ params }: MoviePageProps) {
 
       {/* Cast */}
       {cast.length > 0 && (
-        <section className="mx-auto max-w-[1440px] px-4 py-10 sm:px-8">
+        <section className="mx-auto max-w-[1440px] px-4 py-5 sm:px-8">
           <div className="mb-5 border-b border-white/8 pb-3">
             <span className="font-mono text-[11px] uppercase tracking-widest text-accent">
               Ensemble

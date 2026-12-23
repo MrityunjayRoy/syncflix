@@ -56,8 +56,8 @@ export function TvSeasonBrowser({ tvId, seasons }: TvSeasonBrowserProps) {
   if (validSeasons.length === 0) return null;
 
   return (
-    <section className="mx-auto max-w-[1440px] px-4 py-10 sm:px-8">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-white/8 pb-4">
+    <section className="mx-auto max-w-[1440px] px-4 py-5 sm:px-8">
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3 border-b border-white/8 pb-3">
         <div>
           <span className="font-mono text-[11px] uppercase tracking-widest text-accent">
             Episodes
@@ -94,7 +94,7 @@ export function TvSeasonBrowser({ tvId, seasons }: TvSeasonBrowserProps) {
           Loading episodes...
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {episodes.map((ep) => {
             const still = tmdbBackdrop(ep.still_path, "w780");
             return (

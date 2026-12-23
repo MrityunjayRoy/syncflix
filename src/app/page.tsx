@@ -34,7 +34,7 @@ async function HomeContent() {
     <>
       <HeroShowcase items={trending} logos={logos} />
 
-      <div className="space-y-2 pb-10">
+      <div className="space-y-1 pb-6">
         <ContinueWatchingRail />
 
         <MediaRail
@@ -86,7 +86,7 @@ async function HomeContent() {
 
 function HomeFallback() {
   return (
-    <div className="space-y-10 pt-24">
+    <div className="space-y-6 pt-20">
       <Skeleton className="h-[75vh] w-full bg-white/5" />
       <div className="mx-auto max-w-[1440px] px-4 sm:px-8">
         <Skeleton className="h-8 w-64 bg-white/5" />

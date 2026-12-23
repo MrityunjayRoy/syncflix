@@ -41,7 +41,7 @@ export function Navbar() {
       <header
         className={cn(
           "fixed inset-x-0 top-0 z-50 transition-all duration-500",
-          scrolled ? "py-3" : "py-5"
+          scrolled ? "py-2" : "py-3"
         )}
       >
         <div className="mx-auto max-w-[1440px] px-4 sm:px-8">

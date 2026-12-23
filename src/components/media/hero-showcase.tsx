@@ -87,7 +87,7 @@ export function HeroShowcase({ items, logos }: HeroShowcaseProps) {
       </AnimatePresence>
 
       {/* Content */}
-      <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-col justify-between gap-10 px-4 sm:px-8 lg:flex-row lg:items-end">
+      <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-col justify-between gap-6 px-4 sm:px-8 lg:flex-row lg:items-end">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={current.id}
@@ -95,7 +95,7 @@ export function HeroShowcase({ items, logos }: HeroShowcaseProps) {
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: -48, opacity: 0 }}
             transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-            className="max-w-2xl space-y-5"
+            className="max-w-2xl space-y-3.5"
           >
             {/* Title Logo or Fallback Text */}
             {logoUrl ? (
