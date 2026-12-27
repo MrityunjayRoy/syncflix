@@ -8,7 +8,7 @@ import { MediaCard } from "./media-card";
 import { Button } from "@/components/ui/button";
 
 interface MediaRailProps {
-  indexLabel: string;
+  indexLabel?: string;
   title: string;
   subtitle?: string;
   items: MediaItem[];
@@ -17,9 +17,7 @@ interface MediaRailProps {
 }
 
 export function MediaRail({
-  indexLabel,
   title,
-  subtitle,
   items,
   forcedType,
   viewAllHref,
@@ -40,42 +38,44 @@ export function MediaRail({
 
   return (
     <section className="relative mx-auto max-w-[1440px] px-4 py-4 sm:px-8">
-      {/* Editorial Section Header */}
-      <div className="mb-3.5 flex items-end justify-between gap-4">
-        <div>
-          <h2 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            {title}
-          </h2>
-        </div>
+      {/* Material 3 Section Header */}
+      <div className="mb-3.5 flex items-center justify-between gap-4">
+        <h2 className="m3-headline-small sm:m3-headline-medium text-on-surface">
+          {title}
+        </h2>
 
         <div className="flex items-center gap-2">
           {viewAllHref && (
-            <Link
-              href={viewAllHref}
-              className="mr-2 hidden items-center gap-1.5 font-mono text-xs uppercase tracking-wider text-muted-foreground transition-colors hover:text-accent sm:inline-flex"
+            <Button
+              render={<Link href={viewAllHref} />}
+              variant="tonal"
+              size="sm"
+              className="hidden h-9 gap-1.5 rounded-full px-4 m3-label-large sm:inline-flex"
             >
               Explore
               <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+            </Button>
           )}
-          <Button
-            variant="outline"
-            size="icon-sm"
-            onClick={() => scrollBy("left")}
-            className="rounded-full border-white/10 bg-white/[0.03] hover:border-white/25"
-            aria-label={`Scroll ${title} left`}
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon-sm"
-            onClick={() => scrollBy("right")}
-            className="rounded-full border-white/10 bg-white/[0.03] hover:border-white/25"
-            aria-label={`Scroll ${title} right`}
-          >
-            <ChevronRight className="h-4 w-4" />
-          </Button>
+          <div className="flex items-center gap-1 rounded-full border border-outline bg-surface-container-high p-1">
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              onClick={() => scrollBy("left")}
+              className="m3-state-layer h-8 w-8 rounded-full text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface"
+              aria-label={`Scroll ${title} left`}
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              onClick={() => scrollBy("right")}
+              className="m3-state-layer h-8 w-8 rounded-full text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface"
+              aria-label={`Scroll ${title} right`}
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
       </div>
 
