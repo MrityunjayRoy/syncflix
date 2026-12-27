@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Modern cinema streaming interface powered by TMDB.",
     start_url: "/",
     display: "standalone",
-    background_color: "#09090b",
-    theme_color: "#09090b",
+    background_color: "#16130F",
+    theme_color: "#16130F",
     icons: [
       {
         src: "/icon-192x192.png",
