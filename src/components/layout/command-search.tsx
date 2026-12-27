@@ -3,7 +3,15 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { Film, Tv, Search, Star, ArrowUpRight, Loader2, Tag } from "lucide-react";
+import {
+  Film,
+  Tv,
+  Search,
+  Star,
+  ArrowUpRight,
+  Tag,
+  X,
+} from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -157,19 +165,20 @@ export function CommandSearch({ open, onOpenChange }: CommandSearchProps) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className="top-1/3 translate-y-0 overflow-hidden rounded-xl border-white/10 bg-[#0b0b0f]/95 p-0 backdrop-blur-2xl sm:max-w-xl"
+        className="top-[14%] translate-y-0 gap-0 overflow-hidden rounded-3xl bg-surface-container-high p-0 shadow-elevation-4 ring-1 ring-outline-variant sm:max-w-xl"
       >
         <DialogHeader className="sr-only">
           <DialogTitle>Search Cinema</DialogTitle>
           <DialogDescription>Search movies and series across TMDB</DialogDescription>
         </DialogHeader>
 
-        <div className="flex items-center gap-2.5 border-b border-white/10 px-4 py-3">
-          <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+        {/* M3 Search View Header */}
+        <div className="flex h-15 items-center gap-3 border-b border-outline-variant px-5">
+          <Search className="h-5 w-5 shrink-0 text-on-surface-variant" />
           <input
             autoFocus
             type="text"
-            placeholder="Search films, series, genres..."
+            placeholder="Search movies, series, or genres..."
             value={query}
             onChange={(e) => {
               const val = e.target.value;
@@ -185,69 +194,78 @@ export function CommandSearch({ open, onOpenChange }: CommandSearchProps) {
                 handleFullSearch();
               }
             }}
-            className="w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+            className="m3-body-large w-full bg-transparent text-on-surface placeholder:text-on-surface-variant focus:outline-none"
           />
+          {query && (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery("");
+                setResults([]);
+                setLoading(false);
+              }}
+              aria-label="Clear search"
+              className="m3-state-layer flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-on-surface-variant hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
         </div>
 
-        <div className="max-h-[420px] overflow-y-auto p-2">
-          {loading && (
-            <div className="flex items-center justify-center gap-2 py-8 text-xs uppercase tracking-widest text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin text-accent" />
-              Searching TMDB...
-            </div>
-          )}
+        {/* M3 Linear Progress Bar while fetching */}
+        {loading && <div className="m3-linear-progress" />}
 
+        <div className="max-h-[430px] overflow-y-auto p-3">
           {!loading && !query.trim() && (
-            <div className="flex flex-col items-center justify-center gap-2 py-10 text-center">
-              <Search className="h-5 w-5 text-accent/70" />
-              <p className="text-xs uppercase tracking-widest text-muted-foreground">
-                Type a movie or TV series title
+            <div className="flex flex-col items-center justify-center gap-2.5 py-10 text-center">
+              <span className="flex h-12 w-12 items-center justify-center rounded-lg bg-secondary-container text-on-secondary-container">
+                <Search className="h-5 w-5" />
+              </span>
+              <p className="m3-title-small text-on-surface">
+                Discover films, series &amp; genres
+              </p>
+              <p className="m3-body-small text-on-surface-variant">
+                Start typing a title or try a genre like Action, Sci-Fi, or Drama
               </p>
             </div>
           )}
 
-          {!loading && query.trim() && results.length === 0 && genreMatches.length === 0 && (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              No titles found for &ldquo;{query}&rdquo;.
-            </p>
-          )}
+          {!loading &&
+            query.trim() &&
+            results.length === 0 &&
+            genreMatches.length === 0 && (
+              <p className="m3-body-medium py-10 text-center text-on-surface-variant">
+                No titles found for &ldquo;{query}&rdquo;.
+              </p>
+            )}
 
+          {/* M3 Genre Assist Chips */}
           {genreMatches.length > 0 && (
-            <div className="mb-2 space-y-1">
-              <p className="px-2 py-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+            <div className="mb-3 space-y-2 px-1">
+              <p className="m3-label-medium px-1 text-on-surface-variant">
                 Genres
               </p>
-              {genreMatches.map((genre) => (
-                <button
-                  key={`${genre.mediaType}-${genre.id}`}
-                  type="button"
-                  onClick={() => handleSelectGenre(genre)}
-                  className="group flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-white/[0.06]"
-                >
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-white/5 text-accent">
-                    <Tag className="h-3.5 w-3.5" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-foreground">
-                      {genre.label}
-                    </p>
-                  </div>
-                  <Badge
-                    variant="outline"
-                    className="h-4 border-white/10 px-1.5 text-[10px] uppercase tracking-wider text-muted-foreground"
+              <div className="flex flex-wrap gap-2">
+                {genreMatches.map((genre) => (
+                  <button
+                    key={`${genre.mediaType}-${genre.id}`}
+                    type="button"
+                    onClick={() => handleSelectGenre(genre)}
+                    className="m3-state-layer m3-label-medium inline-flex h-9 items-center gap-2 rounded-sm border border-outline bg-surface-container px-3 text-on-surface transition-colors hover:bg-secondary-container hover:text-on-secondary-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   >
-                    {genre.mediaType === "movie" ? "Film" : "Series"}
-                  </Badge>
-                  <ArrowUpRight className="h-4 w-4 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
-                </button>
-              ))}
+                    <Tag className="h-3.5 w-3.5 text-primary" />
+                    <span>{genre.label}</span>
+                  </button>
+                ))}
+              </div>
             </div>
           )}
 
+          {/* M3 List Items for Media Matches */}
           {!loading && results.length > 0 && (
             <div className="space-y-1">
-              <p className="px-2 py-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                Matches
+              <p className="m3-label-medium px-2 py-1 text-on-surface-variant">
+                Titles
               </p>
               {results.map((item) => {
                 const type = getMediaType(item);
@@ -260,59 +278,61 @@ export function CommandSearch({ open, onOpenChange }: CommandSearchProps) {
                     key={`${type}-${item.id}`}
                     type="button"
                     onClick={() => handleSelect(item)}
-                    className="group flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-white/[0.06]"
+                    className="m3-state-layer group flex w-full items-center gap-3.5 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-surface-container-highest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   >
-                    <div className="relative h-12 w-8 shrink-0 overflow-hidden rounded bg-white/5">
+                    <div className="relative h-14 w-9.5 shrink-0 overflow-hidden rounded-md bg-surface-container">
                       {poster ? (
                         <Image
                           src={poster}
                           alt={title}
                           fill
-                          sizes="32px"
+                          sizes="40px"
                           className="object-cover"
                         />
                       ) : (
-                        <div className="flex h-full w-full items-center justify-center text-muted-foreground">
+                        <div className="flex h-full w-full items-center justify-center text-on-surface-variant">
                           {type === "movie" ? (
-                            <Film className="h-3.5 w-3.5" />
+                            <Film className="h-4 w-4" />
                           ) : (
-                            <Tv className="h-3.5 w-3.5" />
+                            <Tv className="h-4 w-4" />
                           )}
                         </div>
                       )}
                     </div>
 
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-foreground">
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <p className="m3-title-small truncate text-on-surface">
                         {title}
                       </p>
-                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                        {year && <span>{year}</span>}
+                      <div className="m3-body-small flex flex-wrap items-center gap-2 text-on-surface-variant">
+                        {year && <span className="tabular-nums">{year}</span>}
                         <Badge
-                          variant="outline"
-                          className="h-4 border-white/10 px-1.5 text-[10px] uppercase tracking-wider text-muted-foreground"
+                          variant="tonal"
+                          className="m3-label-small h-5 rounded-xs px-2"
                         >
                           {type === "movie" ? "Film" : "Series"}
                         </Badge>
                         {item.vote_average > 0 && (
-                          <span className="inline-flex items-center gap-1 text-[11px] text-accent">
-                            <Star className="h-2.5 w-2.5 fill-accent text-accent" />
+                          <span className="m3-label-medium inline-flex items-center gap-1 rounded-xs bg-surface-container px-1.5 py-0.5 tabular-nums text-on-surface">
+                            <Star className="h-3 w-3 fill-primary text-primary" />
                             {item.vote_average.toFixed(1)}
                           </span>
                         )}
                       </div>
                     </div>
 
-                    <ArrowUpRight className="h-4 w-4 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+                    <ArrowUpRight className="h-4 w-4 shrink-0 text-on-surface-variant transition-colors group-hover:text-on-surface" />
                   </button>
                 );
               })}
+
               <button
                 type="button"
                 onClick={handleFullSearch}
-                className="mt-1 flex w-full items-center justify-center border-t border-white/6 py-2.5 text-xs uppercase tracking-wider text-accent transition-colors hover:bg-white/[0.04]"
+                className="m3-state-layer m3-label-large mt-2 flex w-full items-center justify-center gap-2 rounded-full bg-secondary-container py-2.5 text-on-secondary-container transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
                 View all results for &ldquo;{query}&rdquo;
+                <ArrowUpRight className="h-3.5 w-3.5" />
               </button>
             </div>
           )}
