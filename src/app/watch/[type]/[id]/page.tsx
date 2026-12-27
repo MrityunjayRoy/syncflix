@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getMovieDetail, getTvDetail, tmdbBackdrop } from "@/lib/tmdb";
 import type { MediaType } from "@/lib/types";
 import { WatchWorkspace } from "@/components/player/watch-workspace";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface WatchPageProps {
   params: Promise<{ type: string; id: string }>;
@@ -62,8 +63,23 @@ export default function WatchPage(props: WatchPageProps) {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto max-w-[1440px] px-4 pt-28 font-mono text-xs text-muted-foreground sm:px-8">
-          Preparing screening room...
+        <div className="mx-auto max-w-[1440px] space-y-5 px-4 pt-24 pb-16 sm:px-8">
+          <div className="m3-linear-progress" />
+          <div className="flex items-center gap-3">
+            <Skeleton className="h-9 w-24 rounded-full bg-surface-container-highest" />
+            <Skeleton className="h-8 w-56 rounded-full bg-surface-container-highest" />
+          </div>
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+            <Skeleton className="aspect-video w-full rounded-3xl bg-surface-container-low" />
+            <div className="space-y-4 rounded-3xl bg-surface-container-low p-5">
+              <Skeleton className="h-7 w-40 rounded-full bg-surface-container-highest" />
+              <div className="space-y-2.5">
+                <Skeleton className="h-12 w-full rounded-lg bg-surface-container-highest" />
+                <Skeleton className="h-12 w-full rounded-lg bg-surface-container-highest" />
+                <Skeleton className="h-12 w-full rounded-lg bg-surface-container-highest" />
+              </div>
+            </div>
+          </div>
         </div>
       }
     >

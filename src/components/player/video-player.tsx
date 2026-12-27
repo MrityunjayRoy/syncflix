@@ -6,6 +6,8 @@ import Hls from "hls.js";
 import {
   Captions,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Loader2,
   Maximize,
   Minimize,
@@ -20,6 +22,7 @@ import {
 } from "lucide-react";
 import type { Source, Subtitle } from "@/lib/types";
 import { Slider } from "@/components/ui/slider";
+import { cn } from "@/lib/utils";
 
 interface VideoPlayerProps {
   source: Source | null;
@@ -60,8 +63,8 @@ export function VideoPlayer({
 }: VideoPlayerProps) {
   const containerRef = React.useRef<HTMLDivElement>(null);
   const pathname = usePathname();
-  const mountPathRef = React.useRef(pathname);
-  const isRouteActive = pathname === mountPathRef.current;
+  const [mountPath] = React.useState(pathname);
+  const isRouteActive = pathname === mountPath;
 
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const hlsRef = React.useRef<Hls | null>(null);
@@ -94,7 +97,9 @@ export function VideoPlayer({
   const [subSize, setSubSize] = React.useState<"sm" | "md" | "lg">("md");
   const [subBg, setSubBg] = React.useState<"shadow" | "box" | "opaque">("box");
   const [showSettings, setShowSettings] = React.useState<boolean>(false);
-  const [settingsTab, setSettingsTab] = React.useState<"main" | "speed" | "captions">("main");
+  const [settingsTab, setSettingsTab] = React.useState<
+    "main" | "speed" | "captions"
+  >("main");
 
   const hideTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -200,7 +205,7 @@ export function VideoPlayer({
     };
   }, [subBlobUrl]);
 
-  // Stop playback immediately if route changes (even when Next.js keeps component cached) or page hides
+  // Stop playback immediately if route changes or page hides
   React.useEffect(() => {
     const stopPlayback = () => {
       if (hlsRef.current) {
@@ -344,7 +349,10 @@ export function VideoPlayer({
   const skipBy = React.useCallback((seconds: number) => {
     const video = videoRef.current;
     if (!video) return;
-    const next = Math.max(0, Math.min(video.duration || 0, video.currentTime + seconds));
+    const next = Math.max(
+      0,
+      Math.min(video.duration || 0, video.currentTime + seconds)
+    );
     video.currentTime = next;
     setCurrentTime(next);
   }, []);
@@ -365,10 +373,13 @@ export function VideoPlayer({
 
   if (!source) {
     return (
-      <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-[#09090d]">
-        <div className="text-center space-y-2">
-          <Loader2 className="mx-auto h-7 w-7 animate-spin text-accent" />
-          <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
+      <div className="relative flex aspect-video w-full flex-col items-center justify-center overflow-hidden rounded-3xl bg-surface-container-low shadow-elevation-2 ring-1 ring-outline-variant">
+        <div className="m3-linear-progress absolute inset-x-0 top-0" />
+        <div className="space-y-3 text-center">
+          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-lg bg-primary-container text-on-primary-container">
+            <Loader2 className="h-6 w-6 animate-spin" />
+          </span>
+          <p className="m3-body-medium text-on-surface-variant">
             Resolving stream sources...
           </p>
         </div>
@@ -378,7 +389,7 @@ export function VideoPlayer({
 
   if (source.type === "embed") {
     return (
-      <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-white/10 bg-black">
+      <div className="relative aspect-video w-full overflow-hidden rounded-3xl bg-black shadow-elevation-3 ring-1 ring-outline-variant">
         {isRouteActive && (
           <iframe
             src={source.url}
@@ -397,7 +408,10 @@ export function VideoPlayer({
       ref={containerRef}
       onMouseMove={revealControls}
       onMouseLeave={() => playing && setShowControls(false)}
-      className="group relative aspect-video w-full overflow-hidden rounded-2xl border border-white/10 bg-black select-none"
+      className={cn(
+        "group relative aspect-video w-full overflow-hidden bg-black shadow-elevation-3 ring-1 ring-outline-variant select-none",
+        isFullscreen ? "rounded-none" : "rounded-3xl"
+      )}
     >
       <video
         ref={videoRef}
@@ -438,11 +452,11 @@ export function VideoPlayer({
       {activeCueText && (
         <div
           className={`pointer-events-none absolute inset-x-4 flex justify-center transition-all duration-200 ${
-            showControls ? "bottom-20" : "bottom-6"
+            showControls ? "bottom-22" : "bottom-6"
           }`}
         >
           <span
-            className={`max-w-[85%] whitespace-pre-line rounded-md px-3 py-1 text-center leading-snug font-medium text-white ${
+            className={`max-w-[85%] whitespace-pre-line rounded-xl px-3.5 py-1.5 text-center leading-snug font-medium text-white ${
               subSize === "sm"
                 ? "text-xs sm:text-sm"
                 : subSize === "lg"
@@ -450,9 +464,9 @@ export function VideoPlayer({
                   : "text-sm sm:text-lg"
             } ${
               subBg === "opaque"
-                ? "bg-black/90"
+                ? "bg-black/92"
                 : subBg === "box"
-                  ? "bg-black/60 backdrop-blur-sm"
+                  ? "bg-black/65 backdrop-blur-md"
                   : "[text-shadow:0_2px_6px_rgba(0,0,0,0.95),0_0_2px_rgba(0,0,0,1)]"
             }`}
           >
@@ -463,34 +477,248 @@ export function VideoPlayer({
 
       {/* Buffering Indicator */}
       {buffering && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/35">
-          <Loader2 className="h-10 w-10 animate-spin text-accent" />
-        </div>
+        <>
+          <div className="m3-linear-progress pointer-events-none absolute inset-x-0 top-0 z-20" />
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-scrim/35">
+            <span className="flex h-16 w-16 items-center justify-center rounded-3xl bg-surface-container-high text-primary shadow-elevation-3">
+              <Loader2 className="h-8 w-8 animate-spin" />
+            </span>
+          </div>
+        </>
       )}
 
-      {/* Center Play Button when paused */}
+      {/* Center M3 Expressive Play FAB when paused */}
       {!playing && !buffering && (
         <button
           type="button"
           onClick={togglePlay}
           aria-label="Play video"
-          className="absolute inset-0 m-auto flex h-16 w-16 items-center justify-center rounded-full border border-white/20 bg-black/60 text-accent backdrop-blur-md transition-transform hover:scale-110"
+          className="m3-state-layer absolute inset-0 m-auto flex h-18 w-18 items-center justify-center rounded-3xl bg-primary text-on-primary shadow-elevation-4 transition-all duration-250 hover:scale-105 hover:rounded-full active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
-          <Play className="h-7 w-7 fill-current translate-x-0.5" />
+          <Play className="h-8 w-8 translate-x-0.5 fill-current" />
         </button>
+      )}
+
+      {/* M3 Elevated Settings Menu (fixed bottom sheet on < sm mobile to avoid clipping in 193px frame; anchored inside player on sm+ & fullscreen) */}
+      {showSettings && (
+        <>
+          {!isFullscreen && (
+            <div
+              onClick={() => setShowSettings(false)}
+              aria-hidden="true"
+              className="fixed inset-0 z-40 bg-scrim/45 sm:hidden"
+            />
+          )}
+          <div
+            role="dialog"
+            aria-label="Player Settings"
+            className={cn(
+              "overflow-y-auto rounded-3xl bg-surface-container-high p-2.5 text-on-surface shadow-elevation-5 ring-1 ring-outline-variant",
+              isFullscreen
+                ? "absolute right-4 bottom-16 z-50 w-72 max-w-[calc(100vw-2rem)] max-h-[calc(100%-5rem)]"
+                : "fixed inset-x-4 bottom-24 z-50 max-h-[60vh] sm:absolute sm:inset-auto sm:right-4 sm:bottom-16 sm:z-30 sm:w-72 sm:max-h-[calc(100%-5rem)]"
+            )}
+          >
+            {settingsTab === "main" && (
+              <div className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() => setSettingsTab("speed")}
+                  className="m3-state-layer flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left m3-body-medium transition-colors hover:bg-surface-container-highest"
+                >
+                  <span className="m3-label-large text-on-surface">
+                    Playback Speed
+                  </span>
+                  <span className="inline-flex items-center gap-1 font-mono m3-label-large tabular-nums text-primary">
+                    {playbackRate}x
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSettingsTab("captions")}
+                  className="m3-state-layer flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left m3-body-medium transition-colors hover:bg-surface-container-highest"
+                >
+                  <span className="m3-label-large text-on-surface">
+                    Captions
+                  </span>
+                  <span className="inline-flex max-w-[120px] items-center gap-1 truncate m3-label-large text-primary">
+                    {activeSubIdx >= 0
+                      ? subtitles[activeSubIdx]?.label
+                      : "Off"}
+                    <ChevronRight className="h-3.5 w-3.5 shrink-0" />
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLoop((prev) => !prev)}
+                  className="m3-state-layer flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left m3-body-medium transition-colors hover:bg-surface-container-highest"
+                >
+                  <span className="m3-label-large text-on-surface">
+                    Loop Video
+                  </span>
+                  <span
+                    className={cn(
+                      "rounded-full px-2.5 py-0.5 m3-label-small",
+                      loop
+                        ? "bg-primary-container text-on-primary-container"
+                        : "bg-surface-container text-on-surface-variant"
+                    )}
+                  >
+                    {loop ? "On" : "Off"}
+                  </span>
+                </button>
+              </div>
+            )}
+
+            {settingsTab === "speed" && (
+              <div className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() => setSettingsTab("main")}
+                  className="mb-1 flex w-full items-center gap-1.5 border-b border-outline-variant px-2.5 py-2 m3-label-large text-on-surface-variant hover:text-on-surface"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                  Playback Speed
+                </button>
+                {[0.5, 0.75, 1, 1.25, 1.5, 2].map((rate) => {
+                  const active = playbackRate === rate;
+                  return (
+                    <button
+                      key={rate}
+                      type="button"
+                      onClick={() => {
+                        setPlaybackRate(rate);
+                        setSettingsTab("main");
+                      }}
+                      className={cn(
+                        "m3-state-layer flex w-full items-center justify-between rounded-lg px-3 py-2 text-left m3-body-medium transition-colors",
+                        active
+                          ? "bg-secondary-container text-on-secondary-container"
+                          : "text-on-surface hover:bg-surface-container-highest"
+                      )}
+                    >
+                      <span>{rate === 1 ? "Normal (1x)" : `${rate}x`}</span>
+                      {active && <Check className="h-4 w-4 text-primary" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {settingsTab === "captions" && (
+              <div className="space-y-2.5">
+                <button
+                  type="button"
+                  onClick={() => setSettingsTab("main")}
+                  className="flex w-full items-center gap-1.5 border-b border-outline-variant px-2.5 py-2 m3-label-large text-on-surface-variant hover:text-on-surface"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                  Captions
+                </button>
+
+                <div className="max-h-36 space-y-0.5 overflow-y-auto">
+                  <button
+                    type="button"
+                    onClick={() => setActiveSubIdx(-1)}
+                    className={cn(
+                      "m3-state-layer flex w-full items-center justify-between rounded-lg px-3 py-2 text-left m3-body-medium transition-colors",
+                      activeSubIdx === -1
+                        ? "bg-secondary-container text-on-secondary-container"
+                        : "text-on-surface hover:bg-surface-container-highest"
+                    )}
+                  >
+                    <span>Off</span>
+                    {activeSubIdx === -1 && (
+                      <Check className="h-4 w-4 text-primary" />
+                    )}
+                  </button>
+                  {subtitles.map((sub, idx) => {
+                    const active = activeSubIdx === idx;
+                    return (
+                      <button
+                        key={`${sub.label}-${idx}`}
+                        type="button"
+                        onClick={() => setActiveSubIdx(idx)}
+                        className={cn(
+                          "m3-state-layer flex w-full items-center justify-between rounded-lg px-3 py-2 text-left m3-body-medium transition-colors",
+                          active
+                            ? "bg-secondary-container text-on-secondary-container"
+                            : "text-on-surface hover:bg-surface-container-highest"
+                        )}
+                      >
+                        <span className="truncate">{sub.label}</span>
+                        {active && (
+                          <Check className="h-4 w-4 shrink-0 text-primary" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="border-t border-outline-variant pt-2">
+                  <p className="px-2 pb-1.5 m3-label-small text-on-surface-variant">
+                    Caption Size
+                  </p>
+                  <div className="grid grid-cols-3 gap-1.5 px-1">
+                    {(["sm", "md", "lg"] as const).map((sz) => (
+                      <button
+                        key={sz}
+                        type="button"
+                        onClick={() => setSubSize(sz)}
+                        className={cn(
+                          "m3-state-layer rounded-sm py-1.5 m3-label-small uppercase transition-colors",
+                          subSize === sz
+                            ? "bg-secondary-container text-on-secondary-container"
+                            : "bg-surface-container text-on-surface-variant hover:text-on-surface"
+                        )}
+                      >
+                        {sz}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="border-t border-outline-variant pt-2">
+                  <p className="px-2 pb-1.5 m3-label-small text-on-surface-variant">
+                    Background Style
+                  </p>
+                  <div className="grid grid-cols-3 gap-1.5 px-1">
+                    {(["shadow", "box", "opaque"] as const).map((bg) => (
+                      <button
+                        key={bg}
+                        type="button"
+                        onClick={() => setSubBg(bg)}
+                        className={cn(
+                          "m3-state-layer rounded-sm py-1.5 m3-label-small capitalize transition-colors",
+                          subBg === bg
+                            ? "bg-secondary-container text-on-secondary-container"
+                            : "bg-surface-container text-on-surface-variant hover:text-on-surface"
+                        )}
+                      >
+                        {bg}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </>
       )}
 
       {/* Controls Overlay */}
       <div
-        className={`absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/55 to-transparent px-4 pt-12 pb-3.5 transition-opacity duration-300 ${
+        className={`absolute inset-x-0 bottom-0 bg-gradient-to-t from-scrim/90 via-scrim/55 to-transparent px-3 pt-12 pb-3 sm:px-4 sm:pb-3.5 transition-opacity duration-300 ${
           showControls ? "opacity-100" : "opacity-0"
         }`}
       >
-        {/* Seekbar */}
+        {/* M3 Expressive Seekbar (wavy while playing) */}
         <Slider
           value={[currentTime]}
           max={duration || 100}
           step={1}
+          wavy={playing && !buffering}
           onValueChange={(val) => {
             const next = Array.isArray(val) ? val[0] : val;
             if (videoRef.current && Number.isFinite(next)) {
@@ -498,15 +726,15 @@ export function VideoPlayer({
               setCurrentTime(next);
             }
           }}
-          className="mb-3 cursor-pointer"
+          className="mb-2 cursor-pointer"
         />
 
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
+        <div className="flex items-center justify-between gap-2 sm:gap-3">
+          <div className="flex min-w-0 items-center gap-1 sm:gap-1.5">
             <button
               type="button"
               onClick={() => skipBy(-10)}
-              className="text-foreground transition-colors hover:text-accent"
+              className="m3-state-layer hidden h-9 w-9 items-center justify-center rounded-full text-white transition-colors hover:bg-white/15 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:flex"
               aria-label="Skip back 10 seconds"
               title="Skip back 10s"
             >
@@ -516,31 +744,31 @@ export function VideoPlayer({
             <button
               type="button"
               onClick={togglePlay}
-              className="text-foreground transition-colors hover:text-accent"
+              className="m3-state-layer flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary shadow-elevation-1 transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               aria-label={playing ? "Pause" : "Play"}
             >
               {playing ? (
-                <Pause className="h-5 w-5" />
+                <Pause className="h-4.5 w-4.5" />
               ) : (
-                <Play className="h-5 w-5 fill-current" />
+                <Play className="h-4.5 w-4.5 translate-x-0.5 fill-current" />
               )}
             </button>
 
             <button
               type="button"
               onClick={() => skipBy(10)}
-              className="text-foreground transition-colors hover:text-accent"
+              className="m3-state-layer hidden h-9 w-9 items-center justify-center rounded-full text-white transition-colors hover:bg-white/15 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:flex"
               aria-label="Skip ahead 10 seconds"
               title="Skip ahead 10s"
             >
               <RotateCw className="h-4 w-4" />
             </button>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 sm:ml-1">
               <button
                 type="button"
                 onClick={toggleMute}
-                className="text-foreground transition-colors hover:text-accent"
+                className="m3-state-layer flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white transition-colors hover:bg-white/15 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 aria-label={muted ? "Unmute" : "Mute"}
               >
                 {muted || volume === 0 ? (
@@ -554,6 +782,7 @@ export function VideoPlayer({
                   value={[muted ? 0 : volume * 100]}
                   max={100}
                   step={1}
+                  wavy={!muted && volume > 0}
                   onValueChange={(val) => {
                     const v = (Array.isArray(val) ? val[0] : val) / 100;
                     if (videoRef.current) {
@@ -567,159 +796,13 @@ export function VideoPlayer({
               </div>
             </div>
 
-            <span className="font-mono text-[11px] text-white/80">
+            <span className="ml-1 truncate font-mono m3-label-medium tabular-nums text-white sm:ml-2">
               {formatTime(currentTime)} / {formatTime(duration)}
             </span>
           </div>
 
-          <div className="relative flex items-center gap-3">
-            {/* Settings Popover */}
-            {showSettings && (
-              <div className="absolute right-0 bottom-10 z-30 w-64 overflow-hidden rounded-xl border border-white/15 bg-[#0b0b0f]/95 p-2 text-xs shadow-2xl backdrop-blur-xl">
-                {settingsTab === "main" && (
-                  <div className="space-y-1">
-                    <button
-                      type="button"
-                      onClick={() => setSettingsTab("speed")}
-                      className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-white/[0.06]"
-                    >
-                      <span className="text-white/90">Playback Speed</span>
-                      <span className="font-mono text-accent">{playbackRate}x</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSettingsTab("captions")}
-                      className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-white/[0.06]"
-                    >
-                      <span className="text-white/90">Captions</span>
-                      <span className="max-w-[110px] truncate font-mono text-accent">
-                        {activeSubIdx >= 0 ? subtitles[activeSubIdx]?.label : "Off"}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setLoop((prev) => !prev)}
-                      className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-white/[0.06]"
-                    >
-                      <span className="text-white/90">Loop Video</span>
-                      <span className="font-mono text-accent">{loop ? "On" : "Off"}</span>
-                    </button>
-                  </div>
-                )}
-
-                {settingsTab === "speed" && (
-                  <div className="space-y-1">
-                    <button
-                      type="button"
-                      onClick={() => setSettingsTab("main")}
-                      className="mb-1 flex w-full items-center gap-1.5 border-b border-white/10 px-2 py-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground hover:text-white"
-                    >
-                      ← Playback Speed
-                    </button>
-                    {[0.5, 0.75, 1, 1.25, 1.5, 2].map((rate) => (
-                      <button
-                        key={rate}
-                        type="button"
-                        onClick={() => {
-                          setPlaybackRate(rate);
-                          setSettingsTab("main");
-                        }}
-                        className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left transition-colors hover:bg-white/[0.06]"
-                      >
-                        <span className={playbackRate === rate ? "text-accent font-medium" : "text-white/85"}>
-                          {rate === 1 ? "Normal (1x)" : `${rate}x`}
-                        </span>
-                        {playbackRate === rate && <Check className="h-3.5 w-3.5 text-accent" />}
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {settingsTab === "captions" && (
-                  <div className="space-y-2">
-                    <button
-                      type="button"
-                      onClick={() => setSettingsTab("main")}
-                      className="flex w-full items-center gap-1.5 border-b border-white/10 px-2 py-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground hover:text-white"
-                    >
-                      ← Captions
-                    </button>
-
-                    <div className="max-h-32 space-y-0.5 overflow-y-auto">
-                      <button
-                        type="button"
-                        onClick={() => setActiveSubIdx(-1)}
-                        className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left transition-colors hover:bg-white/[0.06]"
-                      >
-                        <span className={activeSubIdx === -1 ? "text-accent font-medium" : "text-white/85"}>
-                          Off
-                        </span>
-                        {activeSubIdx === -1 && <Check className="h-3.5 w-3.5 text-accent" />}
-                      </button>
-                      {subtitles.map((sub, idx) => (
-                        <button
-                          key={`${sub.label}-${idx}`}
-                          type="button"
-                          onClick={() => setActiveSubIdx(idx)}
-                          className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left transition-colors hover:bg-white/[0.06]"
-                        >
-                          <span className={`truncate ${activeSubIdx === idx ? "text-accent font-medium" : "text-white/85"}`}>
-                            {sub.label}
-                          </span>
-                          {activeSubIdx === idx && <Check className="h-3.5 w-3.5 shrink-0 text-accent" />}
-                        </button>
-                      ))}
-                    </div>
-
-                    <div className="border-t border-white/10 pt-2">
-                      <p className="px-2 pb-1 text-[10px] uppercase tracking-wider text-muted-foreground">
-                        Size
-                      </p>
-                      <div className="grid grid-cols-3 gap-1 px-1">
-                        {(["sm", "md", "lg"] as const).map((sz) => (
-                          <button
-                            key={sz}
-                            type="button"
-                            onClick={() => setSubSize(sz)}
-                            className={`rounded-md py-1 text-[11px] uppercase transition-colors ${
-                              subSize === sz
-                                ? "bg-accent/20 text-accent border border-accent/50"
-                                : "bg-white/5 text-white/75 hover:text-white"
-                            }`}
-                          >
-                            {sz}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="border-t border-white/10 pt-2">
-                      <p className="px-2 pb-1 text-[10px] uppercase tracking-wider text-muted-foreground">
-                        Background
-                      </p>
-                      <div className="grid grid-cols-3 gap-1 px-1">
-                        {(["shadow", "box", "opaque"] as const).map((bg) => (
-                          <button
-                            key={bg}
-                            type="button"
-                            onClick={() => setSubBg(bg)}
-                            className={`rounded-md py-1 text-[11px] capitalize transition-colors ${
-                              subBg === bg
-                                ? "bg-accent/20 text-accent border border-accent/50"
-                                : "bg-white/5 text-white/75 hover:text-white"
-                            }`}
-                          >
-                            {bg}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Subtitle cycler */}
+          <div className="relative flex shrink-0 items-center gap-1 sm:gap-1.5">
+            {/* M3 Filter Chip Subtitle Cycler */}
             {subtitles.length > 0 && (
               <button
                 type="button"
@@ -728,15 +811,19 @@ export function VideoPlayer({
                     prev + 1 >= subtitles.length ? -1 : prev + 1
                   )
                 }
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] transition-colors ${
+                aria-label="Cycle Subtitles"
+                className={cn(
+                  "m3-state-layer inline-flex h-9 w-9 items-center justify-center gap-1.5 rounded-sm m3-label-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:w-auto sm:px-3",
                   activeSubIdx >= 0
-                    ? "border-accent/60 bg-accent/20 text-accent"
-                    : "border-white/15 bg-white/5 text-white/75 hover:text-white"
-                }`}
+                    ? "bg-primary-container text-on-primary-container"
+                    : "bg-surface-container-high text-on-surface ring-1 ring-outline hover:bg-surface-container-highest"
+                )}
                 title="Cycle Subtitles"
               >
-                <Captions className="h-3.5 w-3.5" />
-                {activeSubIdx >= 0 ? subtitles[activeSubIdx].label : "CC Off"}
+                <Captions className="h-4 w-4 shrink-0" />
+                <span className="hidden max-w-[90px] truncate sm:inline">
+                  {activeSubIdx >= 0 ? subtitles[activeSubIdx].label : "CC Off"}
+                </span>
               </button>
             )}
 
@@ -746,9 +833,12 @@ export function VideoPlayer({
                 setSettingsTab("main");
                 setShowSettings((prev) => !prev);
               }}
-              className={`transition-colors hover:text-accent ${
-                showSettings ? "text-accent" : "text-foreground"
-              }`}
+              className={cn(
+                "m3-state-layer flex h-9 w-9 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                showSettings
+                  ? "bg-primary-container text-on-primary-container"
+                  : "text-white hover:bg-white/15 hover:text-primary"
+              )}
               aria-label="Player Settings"
               title="Settings"
             >
@@ -758,7 +848,7 @@ export function VideoPlayer({
             <button
               type="button"
               onClick={togglePiP}
-              className="hidden text-foreground transition-colors hover:text-accent sm:inline-flex"
+              className="m3-state-layer hidden h-9 w-9 items-center justify-center rounded-full text-white transition-colors hover:bg-white/15 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:inline-flex"
               aria-label="Picture in Picture"
               title="Picture in Picture"
             >
@@ -768,7 +858,7 @@ export function VideoPlayer({
             <button
               type="button"
               onClick={toggleFullscreen}
-              className="text-foreground transition-colors hover:text-accent"
+              className="m3-state-layer flex h-9 w-9 items-center justify-center rounded-full text-white transition-colors hover:bg-white/15 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               aria-label="Toggle Fullscreen"
             >
               {isFullscreen ? (
