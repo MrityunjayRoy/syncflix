@@ -160,8 +160,17 @@ export async function discoverMedia(
     genreId?: string | number;
     sortBy?: string;
     year?: string | number;
+    dateGte?: string;
+    dateLte?: string;
+    minRating?: number;
+    minVotes?: number;
+    language?: string;
+    runtimeGte?: number;
+    runtimeLte?: number;
   } = {}
 ): Promise<PagedResponse<MediaItem>> {
+  const dateKeyPrefix =
+    mediaType === "movie" ? "primary_release_date" : "first_air_date";
   return tmdbFetch<PagedResponse<MediaItem>>(`/discover/${mediaType}`, {
     page: options.page ?? 1,
     with_genres: options.genreId,
@@ -169,7 +178,13 @@ export async function discoverMedia(
     ...(mediaType === "movie"
       ? { primary_release_year: options.year }
       : { first_air_date_year: options.year }),
-    "vote_count.gte": 40,
+    ...(options.dateGte ? { [`${dateKeyPrefix}.gte`]: options.dateGte } : {}),
+    ...(options.dateLte ? { [`${dateKeyPrefix}.lte`]: options.dateLte } : {}),
+    ...(options.minRating ? { "vote_average.gte": options.minRating } : {}),
+    ...(options.language ? { with_original_language: options.language } : {}),
+    ...(options.runtimeGte ? { "with_runtime.gte": options.runtimeGte } : {}),
+    ...(options.runtimeLte ? { "with_runtime.lte": options.runtimeLte } : {}),
+    "vote_count.gte": options.minVotes ?? 40,
   });
 }
 

@@ -34,47 +34,37 @@ async function HomeContent() {
     <>
       <HeroShowcase items={trending} logos={logos} />
 
-      <div className="space-y-1 pb-6">
+      <div className="space-y-1 pb-8">
         <ContinueWatchingRail />
 
         <MediaRail
-          indexLabel="01"
           title="Trending This Week"
-          subtitle="Global Pulse"
           items={trending}
         />
 
         <MediaRail
-          indexLabel="02"
           title="Now in Cinemas"
-          subtitle="Latest Releases"
           items={nowPlaying}
           forcedType="movie"
           viewAllHref="/browse?type=movie"
         />
 
         <MediaRail
-          indexLabel="03"
           title="Acclaimed Cinema"
-          subtitle="Top Rated Films"
           items={topMovies.results}
           forcedType="movie"
           viewAllHref="/browse?type=movie&sort=vote_average.desc"
         />
 
         <MediaRail
-          indexLabel="04"
           title="Essential Series"
-          subtitle="Popular Television"
           items={popularTv.results}
           forcedType="tv"
           viewAllHref="/browse?type=tv"
         />
 
         <MediaRail
-          indexLabel="05"
           title="Prestige Television"
-          subtitle="Highest Rated Series"
           items={topTv.results}
           forcedType="tv"
           viewAllHref="/browse?type=tv&sort=vote_average.desc"
@@ -86,10 +76,32 @@ async function HomeContent() {
 
 function HomeFallback() {
   return (
-    <div className="space-y-6 pt-20">
-      <Skeleton className="h-[75vh] w-full bg-white/5" />
-      <div className="mx-auto max-w-[1440px] px-4 sm:px-8">
-        <Skeleton className="h-8 w-64 bg-white/5" />
+    <div className="space-y-6 pb-12">
+      <div className="relative h-[78vh] w-full bg-surface-container-low">
+        <div className="m3-linear-progress absolute inset-x-0 top-20" />
+        <div className="mx-auto flex h-full max-w-[1440px] flex-col justify-end gap-4 px-4 pb-14 sm:px-8">
+          <div className="flex gap-2">
+            <Skeleton className="h-7 w-24 rounded-sm bg-surface-container-highest" />
+            <Skeleton className="h-7 w-16 rounded-sm bg-surface-container-highest" />
+          </div>
+          <Skeleton className="h-12 w-72 rounded-lg bg-surface-container-highest sm:w-96" />
+          <Skeleton className="h-5 w-full max-w-lg rounded-full bg-surface-container-highest" />
+          <div className="flex gap-3 pt-1">
+            <Skeleton className="h-12 w-40 rounded-full bg-surface-container-highest" />
+            <Skeleton className="h-12 w-32 rounded-full bg-surface-container-highest" />
+          </div>
+        </div>
+      </div>
+      <div className="mx-auto max-w-[1440px] space-y-4 px-4 sm:px-8">
+        <Skeleton className="h-8 w-56 rounded-full bg-surface-container-highest" />
+        <div className="flex gap-3.5 overflow-hidden">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <Skeleton
+              key={i}
+              className="aspect-[2/3] w-[155px] shrink-0 rounded-lg bg-surface-container-highest"
+            />
+          ))}
+        </div>
       </div>
     </div>
   );
