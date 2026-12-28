@@ -208,3 +208,12 @@ export interface WatchHistoryItem {
   duration: number; // seconds
   updatedAt: number;
 }
+
+export interface PlayerSettings {
+  volume: number; // 0..1
+  muted: boolean;
+  playbackRate: number;
+  loop: boolean;
+  subSize: "sm" | "md" | "lg";
+  subBg: "shadow" | "box" | "opaque";
+}
