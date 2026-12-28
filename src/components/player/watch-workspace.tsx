@@ -38,7 +38,7 @@ import { normalizeSources } from "@/lib/streaming/source-normalizer";
 import { selectBestSource } from "@/lib/streaming/source-scorer";
 import { prepareWarmStandby } from "@/lib/streaming/warm-standby";
 import type { ErrorCategory, NormalizedSource } from "@/lib/streaming/types";
-import { saveWatchProgress } from "@/lib/storage";
+import { getWatchProgress, saveWatchProgress } from "@/lib/storage";
 import { VideoPlayer } from "./video-player";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -105,6 +105,31 @@ export function WatchWorkspace({
   const [error, setError] = React.useState<string | null>(null);
   const [streamWarning, setStreamWarning] = React.useState<string | null>(null);
   const [episodes, setEpisodes] = React.useState<Episode[]>([]);
+  const [initialTime, setInitialTime] = React.useState<number>(0);
+
+  const resumeKey =
+    mediaType === "tv"
+      ? `tv-${tmdbId}-s${season}-e${episode}`
+      : `movie-${tmdbId}`;
+
+  React.useEffect(() => {
+    const saved = getWatchProgress(
+      tmdbId,
+      mediaType,
+      mediaType === "tv" ? season : undefined,
+      mediaType === "tv" ? episode : undefined
+    );
+    if (
+      saved &&
+      Number.isFinite(saved.progress) &&
+      saved.progress > 1 &&
+      !(saved.duration > 0 && saved.progress >= saved.duration - 5)
+    ) {
+      setInitialTime(saved.progress);
+    } else {
+      setInitialTime(0);
+    }
+  }, [tmdbId, mediaType, season, episode]);
 
   const lastSavedRef = React.useRef(0);
 
@@ -263,9 +288,9 @@ export function WatchWorkspace({
   );
 
   const handleProgress = React.useCallback(
-    (progress: number, duration: number) => {
+    (progress: number, duration: number, flush = false) => {
       const now = Date.now();
-      if (now - lastSavedRef.current < 8000) return;
+      if (!flush && now - lastSavedRef.current < 5000) return;
       lastSavedRef.current = now;
       saveWatchProgress({
         id: tmdbId,
@@ -401,6 +426,8 @@ export function WatchWorkspace({
               posterUrl={backdropUrl}
               activeSubIdx={activeSubIdx}
               switching={switching}
+              initialTime={initialTime}
+              resumeKey={resumeKey}
               onSubtitleChange={setActiveSubIdx}
               onProgress={handleProgress}
               onStreamError={(msg) => setStreamWarning(msg)}

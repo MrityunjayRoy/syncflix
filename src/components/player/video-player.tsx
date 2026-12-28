@@ -21,6 +21,7 @@ import {
   VolumeX,
 } from "lucide-react";
 import type { Source, Subtitle } from "@/lib/types";
+import { getPlayerSettings, savePlayerSettings } from "@/lib/storage";
 import { buildHlsConfig, getDeviceProfile } from "@/lib/streaming/device-profile";
 import { classifyHlsError } from "@/lib/streaming/error-classifier";
 import type {
@@ -37,8 +38,10 @@ interface VideoPlayerProps {
   posterUrl?: string | null;
   activeSubIdx?: number;
   switching?: boolean;
+  initialTime?: number;
+  resumeKey?: string;
   onSubtitleChange?: (idx: number) => void;
-  onProgress?: (currentTime: number, duration: number) => void;
+  onProgress?: (currentTime: number, duration: number, flush?: boolean) => void;
   onStreamError?: (message: string) => void;
   onStreamFatal?: (category: ErrorCategory, message: string) => void;
   onManifestLoaded?: (latencyMs: number) => void;
@@ -72,6 +75,8 @@ export function VideoPlayer({
   posterUrl,
   activeSubIdx: controlledSubIdx,
   switching = false,
+  initialTime = 0,
+  resumeKey,
   onSubtitleChange,
   onProgress,
   onStreamError,
@@ -126,13 +131,88 @@ export function VideoPlayer({
   const [audioTracks, setAudioTracks] = React.useState<AudioTrackOption[]>([]);
   const [selectedAudioTrack, setSelectedAudioTrack] = React.useState<number>(-1);
 
-  const resumeTimeRef = React.useRef<number>(0);
+  const resumeTimeRef = React.useRef<number>(
+    Number.isFinite(initialTime) && initialTime > 0 ? initialTime : 0
+  );
+  const lastDurationRef = React.useRef<number>(0);
+  const lastResumeKeyRef = React.useRef<string | undefined>(resumeKey);
+  const settingsHydratedRef = React.useRef<boolean>(false);
   const wasPlayingRef = React.useRef<boolean>(false);
+  const isTearingDownRef = React.useRef<boolean>(false);
   const loadStartRef = React.useRef<number>(0);
   const rebufferStartRef = React.useRef<number | null>(null);
   const retryCountRef = React.useRef<{ network: number; media: number }>({
     network: 0,
     media: 0,
+  });
+
+  // Hydrate saved player settings on mount (avoids SSR hydration mismatch)
+  React.useEffect(() => {
+    const saved = getPlayerSettings();
+    setVolume(saved.volume);
+    setMuted(saved.muted);
+    setPlaybackRate(saved.playbackRate);
+    setLoop(saved.loop);
+    setSubSize(saved.subSize);
+    setSubBg(saved.subBg);
+    settingsHydratedRef.current = true;
+  }, []);
+
+  // Persist player settings whenever they change after hydration
+  React.useEffect(() => {
+    if (!settingsHydratedRef.current) return;
+    savePlayerSettings({
+      volume,
+      muted,
+      playbackRate,
+      loop,
+      subSize,
+      subBg,
+    });
+  }, [volume, muted, playbackRate, loop, subSize, subBg]);
+
+  // Seed resumeTimeRef when switching to a different title/episode or when initialTime arrives
+  React.useEffect(() => {
+    if (resumeKey !== lastResumeKeyRef.current) {
+      lastResumeKeyRef.current = resumeKey;
+      resumeTimeRef.current =
+        Number.isFinite(initialTime) && initialTime > 0 ? initialTime : 0;
+      lastDurationRef.current = 0;
+      wasPlayingRef.current = false;
+      setCurrentTime(resumeTimeRef.current);
+      setDuration(0);
+    } else if (
+      resumeTimeRef.current === 0 &&
+      Number.isFinite(initialTime) &&
+      initialTime > 1
+    ) {
+      resumeTimeRef.current = initialTime;
+      setCurrentTime(initialTime);
+    }
+  }, [initialTime, resumeKey]);
+
+  // Keep latest callbacks in a ref so inline arrow props never restart HLS playback
+  const callbacksRef = React.useRef({
+    onProgress,
+    onStreamError,
+    onStreamFatal,
+    onManifestLoaded,
+    onFirstFrame,
+    onSegmentSpeed,
+    onRebuffer,
+    onQualityChange,
+  });
+  React.useEffect(() => {
+    callbacksRef.current = {
+      onProgress,
+      onStreamError,
+      onStreamFatal,
+      onManifestLoaded,
+      onFirstFrame,
+      onSegmentSpeed,
+      onRebuffer,
+      onQualityChange,
+    };
   });
 
   const hideTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -182,7 +262,7 @@ export function VideoPlayer({
     };
   }, [activeSubIdx, subtitles]);
 
-  // Sync playbackRate and loop to video element
+  // Sync playbackRate, loop, volume, and muted to video element
   React.useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
@@ -194,6 +274,13 @@ export function VideoPlayer({
     if (!video) return;
     video.loop = loop;
   }, [loop, source]);
+
+  React.useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.volume = volume;
+    video.muted = muted;
+  }, [volume, muted, source]);
 
   // Listen to textTrack cues for custom styled subtitle rendering
   React.useEffect(() => {
@@ -239,9 +326,18 @@ export function VideoPlayer({
     };
   }, [subBlobUrl]);
 
-  // Stop playback immediately if route changes or page hides
+  // Stop playback immediately if route changes, page hides, or component unmounts
   React.useEffect(() => {
+    const flushProgress = () => {
+      const t = resumeTimeRef.current;
+      const d = lastDurationRef.current;
+      if (t > 0 && d > 0) {
+        callbacksRef.current.onProgress?.(t, d, true);
+      }
+    };
+
     const stopPlayback = () => {
+      flushProgress();
       if (hlsRef.current) {
         hlsRef.current.destroy();
         hlsRef.current = null;
@@ -259,63 +355,105 @@ export function VideoPlayer({
     }
 
     window.addEventListener("pagehide", stopPlayback);
+    window.addEventListener("beforeunload", flushProgress);
     return () => {
       window.removeEventListener("pagehide", stopPlayback);
+      window.removeEventListener("beforeunload", flushProgress);
+      stopPlayback();
     };
   }, [isRouteActive]);
 
-  // Attach HLS or native source
-  React.useEffect(() => {
-  // Initialize or reuse HLS / video source with position restoration
+  const sourceUrl = source?.url ?? null;
+  const sourceType = source?.type ?? null;
+
+  // Initialize HLS / video source with position restoration
   React.useEffect(() => {
     const video = videoRef.current;
-    if (!video || !source || source.type === "embed" || !isRouteActive) return;
+    if (!video || !sourceUrl || !sourceType || sourceType === "embed" || !isRouteActive) {
+      return;
+    }
 
     // Capture current playback position & state before switching
     if (video.currentTime > 0 && Number.isFinite(video.currentTime)) {
       resumeTimeRef.current = video.currentTime;
     }
+    if (video.duration > 0 && Number.isFinite(video.duration)) {
+      lastDurationRef.current = video.duration;
+    }
+    if (resumeTimeRef.current > 0 && lastDurationRef.current > 0) {
+      callbacksRef.current.onProgress?.(
+        resumeTimeRef.current,
+        lastDurationRef.current,
+        true
+      );
+    }
     wasPlayingRef.current = !video.paused || wasPlayingRef.current;
+    isTearingDownRef.current = false;
     loadStartRef.current = performance.now();
     retryCountRef.current = { network: 0, media: 0 };
+    setBuffering(true);
     setQualityLevels([]);
     setSelectedQuality(-1);
     setAudioTracks([]);
     setSelectedAudioTrack(-1);
 
     const isHls =
-      source.type === "hls" || source.url.toLowerCase().includes(".m3u8");
+      sourceType === "hls" || sourceUrl.toLowerCase().includes(".m3u8");
+
+    let hasRestored = false;
+    let hasStartedPlay = false;
+    const shouldAutoPlay = wasPlayingRef.current || resumeTimeRef.current === 0;
+
+    const attemptPlay = () => {
+      if (!shouldAutoPlay || hasStartedPlay) return;
+      video
+        .play()
+        .then(() => {
+          hasStartedPlay = true;
+          wasPlayingRef.current = true;
+        })
+        .catch(() => {
+          // Will retry on seeked/canplay once buffer is ready
+        });
+    };
 
     const restorePosition = () => {
+      if (hasRestored) {
+        attemptPlay();
+        return;
+      }
       const targetTime = resumeTimeRef.current;
       if (targetTime > 1 && Number.isFinite(video.duration)) {
         const clamped = Math.min(targetTime, Math.max(0, video.duration - 1));
         if (clamped > 0) {
+          hasRestored = true;
           video.currentTime = clamped;
+          video.addEventListener("seeked", () => attemptPlay(), { once: true });
+          return;
         }
+      } else if (targetTime <= 1) {
+        hasRestored = true;
       }
-      if (wasPlayingRef.current || targetTime === 0) {
-        video.play().catch(() => {});
-      }
+      attemptPlay();
     };
 
     if (isHls && Hls.isSupported()) {
-      let hls = hlsRef.current;
-      if (!hls) {
-        const profile = getDeviceProfile();
-        hls = new Hls(buildHlsConfig(profile));
-        hlsRef.current = hls;
-        hls.attachMedia(video);
-      } else {
-        hls.stopLoad();
+      // Always start with a fresh Hls instance to avoid stale error/buffer state
+      if (hlsRef.current) {
+        hlsRef.current.destroy();
+        hlsRef.current = null;
       }
+
+      const profile = getDeviceProfile();
+      const hls = new Hls(buildHlsConfig(profile));
+      hlsRef.current = hls;
 
       const onManifestParsed = () => {
         setBuffering(false);
         const manifestMs = Math.round(performance.now() - loadStartRef.current);
-        onManifestLoaded?.(manifestMs);
+        callbacksRef.current.onManifestLoaded?.(manifestMs);
 
-        const levels: QualityLevel[] = hls!.levels.map((lvl, idx) => ({
+        const levels: QualityLevel[] = hls.levels.map((lvl, idx) => ({
           index: idx,
           height: lvl.height || 0,
           width: lvl.width || 0,
@@ -328,18 +466,22 @@ export function VideoPlayer({
         restorePosition();
       };
 
+      const onLoadedMetadata = () => {
+        restorePosition();
+      };
+
       const onLevelSwitched = () => {
-        onQualityChange?.();
+        callbacksRef.current.onQualityChange?.();
       };
 
       const onAudioTracksUpdated = () => {
-        const tracks: AudioTrackOption[] = hls!.audioTracks.map((t, idx) => ({
+        const tracks: AudioTrackOption[] = hls.audioTracks.map((t, idx) => ({
           id: idx,
           name: t.name || t.lang || `Track ${idx + 1}`,
           lang: t.lang || "und",
         }));
         setAudioTracks(tracks);
-        setSelectedAudioTrack(hls!.audioTrack);
+        setSelectedAudioTrack(hls.audioTrack);
       };
 
       const onFragLoaded = (
@@ -351,7 +493,7 @@ export function VideoPlayer({
           const durationSec = (stats.loading.end - stats.loading.start) / 1000;
           if (durationSec > 0) {
             const mbps = (stats.total * 8) / (durationSec * 1_000_000);
-            onSegmentSpeed?.(mbps);
+            callbacksRef.current.onSegmentSpeed?.(mbps);
           }
         }
       };
@@ -365,7 +507,7 @@ export function VideoPlayer({
           retryCountRef.current.media < 1
         ) {
           retryCountRef.current.media += 1;
-          hls!.recoverMediaError();
+          hls.recoverMediaError();
           return;
         }
         if (
@@ -373,13 +515,16 @@ export function VideoPlayer({
           retryCountRef.current.network < 2
         ) {
           retryCountRef.current.network += 1;
-          hls!.startLoad();
+          hls.startLoad();
           return;
         }
 
         setBuffering(false);
-        onStreamFatal?.(classified.category, classified.message);
-        onStreamError?.(
+        callbacksRef.current.onStreamFatal?.(
+          classified.category,
+          classified.message
+        );
+        callbacksRef.current.onStreamError?.(
           `${classified.message}. Switching to another server...`
         );
       };
@@ -389,41 +534,49 @@ export function VideoPlayer({
       hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, onAudioTracksUpdated);
       hls.on(Hls.Events.FRAG_LOADED, onFragLoaded);
       hls.on(Hls.Events.ERROR, onError);
+      video.addEventListener("loadedmetadata", onLoadedMetadata);
+      video.addEventListener("canplay", attemptPlay);
 
-      hls.loadSource(source.url);
+      hls.loadSource(sourceUrl);
+      hls.attachMedia(video);
 
       return () => {
-        hls?.off(Hls.Events.MANIFEST_PARSED, onManifestParsed);
-        hls?.off(Hls.Events.LEVEL_SWITCHED, onLevelSwitched);
-        hls?.off(Hls.Events.AUDIO_TRACKS_UPDATED, onAudioTracksUpdated);
-        hls?.off(Hls.Events.FRAG_LOADED, onFragLoaded);
-        hls?.off(Hls.Events.ERROR, onError);
+        isTearingDownRef.current = true;
+        video.removeEventListener("loadedmetadata", onLoadedMetadata);
+        video.removeEventListener("canplay", attemptPlay);
+        hls.off(Hls.Events.MANIFEST_PARSED, onManifestParsed);
+        hls.off(Hls.Events.LEVEL_SWITCHED, onLevelSwitched);
+        hls.off(Hls.Events.AUDIO_TRACKS_UPDATED, onAudioTracksUpdated);
+        hls.off(Hls.Events.FRAG_LOADED, onFragLoaded);
+        hls.off(Hls.Events.ERROR, onError);
+        hls.destroy();
+        if (hlsRef.current === hls) {
+          hlsRef.current = null;
+        }
       };
     } else {
       if (hlsRef.current) {
         hlsRef.current.destroy();
         hlsRef.current = null;
       }
-      video.src = source.url;
+      video.src = sourceUrl;
       video.load();
-      const onLoadedMetadata = () => restorePosition();
+      const onLoadedMetadata = () => {
+        setBuffering(false);
+        restorePosition();
+      };
       video.addEventListener("loadedmetadata", onLoadedMetadata, { once: true });
+      video.addEventListener("canplay", attemptPlay);
       return () => {
+        isTearingDownRef.current = true;
         video.removeEventListener("loadedmetadata", onLoadedMetadata);
+        video.removeEventListener("canplay", attemptPlay);
         video.pause();
         video.removeAttribute("src");
         video.load();
       };
     }
-  }, [
-    source,
-    isRouteActive,
-    onStreamError,
-    onStreamFatal,
-    onManifestLoaded,
-    onSegmentSpeed,
-    onQualityChange,
-  ]);
+  }, [sourceUrl, sourceType, isRouteActive]);
 
   // Fullscreen listener
   React.useEffect(() => {
@@ -482,9 +635,21 @@ export function VideoPlayer({
         e.preventDefault();
         toggleMute();
       } else if (e.key === "ArrowRight") {
-        video.currentTime = Math.min(video.duration || 0, video.currentTime + 10);
+        const next = Math.min(video.duration || 0, video.currentTime + 10);
+        video.currentTime = next;
+        resumeTimeRef.current = next;
+        if (video.duration > 0 && Number.isFinite(video.duration)) {
+          lastDurationRef.current = video.duration;
+          callbacksRef.current.onProgress?.(next, video.duration, true);
+        }
       } else if (e.key === "ArrowLeft") {
-        video.currentTime = Math.max(0, video.currentTime - 10);
+        const next = Math.max(0, video.currentTime - 10);
+        video.currentTime = next;
+        resumeTimeRef.current = next;
+        if (video.duration > 0 && Number.isFinite(video.duration)) {
+          lastDurationRef.current = video.duration;
+          callbacksRef.current.onProgress?.(next, video.duration, true);
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -499,7 +664,12 @@ export function VideoPlayer({
       Math.min(video.duration || 0, video.currentTime + seconds)
     );
     video.currentTime = next;
+    resumeTimeRef.current = next;
     setCurrentTime(next);
+    if (video.duration > 0 && Number.isFinite(video.duration)) {
+      lastDurationRef.current = video.duration;
+      callbacksRef.current.onProgress?.(next, video.duration, true);
+    }
   }, []);
 
   const togglePiP = React.useCallback(async () => {
@@ -564,8 +734,24 @@ export function VideoPlayer({
         playsInline
         crossOrigin="anonymous"
         onClick={togglePlay}
-        onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
+        onPlay={() => {
+          setPlaying(true);
+          wasPlayingRef.current = true;
+        }}
+        onPause={() => {
+          setPlaying(false);
+          const v = videoRef.current;
+          if (!isTearingDownRef.current && v && v.readyState > 0 && !v.ended) {
+            wasPlayingRef.current = false;
+          }
+          if (v && v.currentTime > 0 && Number.isFinite(v.currentTime)) {
+            resumeTimeRef.current = v.currentTime;
+            if (v.duration > 0 && Number.isFinite(v.duration)) {
+              lastDurationRef.current = v.duration;
+              callbacksRef.current.onProgress?.(v.currentTime, v.duration, true);
+            }
+          }
+        }}
         onLoadedData={() => {
           if (loadStartRef.current > 0) {
             onFirstFrame?.(Math.round(performance.now() - loadStartRef.current));
@@ -590,15 +776,31 @@ export function VideoPlayer({
         onCanPlay={() => setBuffering(false)}
         onTimeUpdate={(e) => {
           const v = e.currentTarget;
+          if (Number.isFinite(v.currentTime) && v.currentTime > 0) {
+            resumeTimeRef.current = v.currentTime;
+          }
           setCurrentTime(v.currentTime);
-          setDuration(v.duration || 0);
-          if (v.duration > 0) {
-            onProgress?.(v.currentTime, v.duration);
+          if (Number.isFinite(v.duration) && v.duration > 0) {
+            lastDurationRef.current = v.duration;
+            setDuration(v.duration);
+            callbacksRef.current.onProgress?.(v.currentTime, v.duration);
+          } else {
+            setDuration(0);
           }
         }}
         onError={() => {
           setBuffering(false);
-          onStreamError?.("Stream failed to load. Try another provider.");
+          const isHls =
+            source.type === "hls" || source.url.toLowerCase().includes(".m3u8");
+          if (!isHls || !Hls.isSupported()) {
+            callbacksRef.current.onStreamFatal?.(
+              "unknown",
+              "Stream failed to load"
+            );
+            callbacksRef.current.onStreamError?.(
+              "Stream failed to load. Try another provider."
+            );
+          }
         }}
         className="h-full w-full object-contain"
       >
@@ -641,7 +843,7 @@ export function VideoPlayer({
       )}
 
       {/* Buffering Indicator */}
-      {buffering && (
+      {(buffering || switching) && (
         <>
           <div className="m3-linear-progress pointer-events-none absolute inset-x-0 top-0 z-20" />
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-scrim/35">
@@ -653,7 +855,7 @@ export function VideoPlayer({
       )}
 
       {/* Center M3 Expressive Play FAB when paused */}
-      {!playing && !buffering && (
+      {!playing && !buffering && !switching && (
         <button
           type="button"
           onClick={togglePlay}
@@ -1007,7 +1209,13 @@ export function VideoPlayer({
             const next = Array.isArray(val) ? val[0] : val;
             if (videoRef.current && Number.isFinite(next)) {
               videoRef.current.currentTime = next;
+              resumeTimeRef.current = next;
               setCurrentTime(next);
+              const d = videoRef.current.duration;
+              if (Number.isFinite(d) && d > 0) {
+                lastDurationRef.current = d;
+                callbacksRef.current.onProgress?.(next, d, true);
+              }
             }
           }}
           className="mb-2 cursor-pointer"
