@@ -25,6 +25,19 @@ import {
   fetchTvEpisodeSources,
   refreshCoreSource,
 } from "@/lib/omss";
+import { PlaybackAnalytics } from "@/lib/streaming/analytics";
+import { getDeviceProfile } from "@/lib/streaming/device-profile";
+import {
+  probeAlternatives,
+  recordPlaybackFailure,
+  recordPlaybackSuccess,
+  recordRebuffer,
+  recordSegmentSpeed,
+} from "@/lib/streaming/health-monitor";
+import { normalizeSources } from "@/lib/streaming/source-normalizer";
+import { selectBestSource } from "@/lib/streaming/source-scorer";
+import { prepareWarmStandby } from "@/lib/streaming/warm-standby";
+import type { ErrorCategory, NormalizedSource } from "@/lib/streaming/types";
 import { saveWatchProgress } from "@/lib/storage";
 import { VideoPlayer } from "./video-player";
 import { Button } from "@/components/ui/button";
@@ -64,9 +77,19 @@ export function WatchWorkspace({
 }: WatchWorkspaceProps) {
   const router = useRouter();
   const [data, setData] = React.useState<SourceResponse | null>(null);
+  const [normalizedSources, setNormalizedSources] = React.useState<
+    NormalizedSource[]
+  >([]);
   const [selectedSource, setSelectedSource] = React.useState<Source | null>(
     null
   );
+  const [activeSourceId, setActiveSourceId] = React.useState<string | null>(
+    null
+  );
+  const [switching, setSwitching] = React.useState(false);
+  const analyticsRef = React.useRef<PlaybackAnalytics>(new PlaybackAnalytics());
+  const failedAttemptIdsRef = React.useRef<Set<string>>(new Set());
+  const switchStartRef = React.useRef<number>(0);
   const [activeSubIdx, setActiveSubIdx] = React.useState<number>(-1);
   const [openProviders, setOpenProviders] = React.useState<
     Record<string, boolean>
@@ -95,7 +118,15 @@ export function WatchWorkspace({
           ? await fetchMovieSources(tmdbId)
           : await fetchTvEpisodeSources(tmdbId, season, episode);
       setData(res);
-      setSelectedSource(res.sources[0] ?? null);
+      const normalized = normalizeSources(res.sources, res.expiresAt);
+      setNormalizedSources(normalized);
+      failedAttemptIdsRef.current.clear();
+      const best = selectBestSource(normalized);
+      setSelectedSource(best?.raw ?? res.sources[0] ?? null);
+      setActiveSourceId(best?.id ?? null);
+      if (best) {
+        analyticsRef.current.recordAttempt(best);
+      }
       setActiveSubIdx(-1);
       setSelectedSubLang(null);
       setOpenProviders({});
@@ -146,6 +177,90 @@ export function WatchWorkspace({
       setRefreshing(false);
     }
   };
+
+  // Background Stage 1 probing & Stage 2 warm standby
+  React.useEffect(() => {
+    if (normalizedSources.length <= 1) return;
+    const controller = new AbortController();
+    const profile = getDeviceProfile();
+
+    const updateSource = (updated: NormalizedSource) => {
+      setNormalizedSources((prev) =>
+        prev.map((s) => (s.id === updated.id ? updated : s))
+      );
+    };
+
+    const timer = setTimeout(async () => {
+      await probeAlternatives(
+        normalizedSources,
+        activeSourceId,
+        updateSource,
+        controller.signal
+      );
+      if (!controller.signal.aborted) {
+        await prepareWarmStandby(
+          normalizedSources,
+          activeSourceId,
+          profile,
+          updateSource,
+          controller.signal
+        );
+      }
+    }, 1500);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [normalizedSources.length, activeSourceId]);
+
+  const handleStreamFatal = React.useCallback(
+    async (category: ErrorCategory, message: string) => {
+      const current = normalizedSources.find((s) => s.id === activeSourceId);
+      if (current) {
+        failedAttemptIdsRef.current.add(current.id);
+        analyticsRef.current.recordFailure(current);
+        const updated = recordPlaybackFailure(
+          current,
+          category === "expired" || category === "auth"
+        );
+        setNormalizedSources((prev) =>
+          prev.map((s) => (s.id === updated.id ? updated : s))
+        );
+      }
+
+      const nextBest = selectBestSource(
+        normalizedSources,
+        failedAttemptIdsRef.current
+      );
+
+      if (nextBest) {
+        setSwitching(true);
+        switchStartRef.current = performance.now();
+        setStreamWarning(
+          `${message}. Automatically switching to ${nextBest.providerName} (${nextBest.serverName})...`
+        );
+        setSelectedSource(nextBest.raw);
+        setActiveSourceId(nextBest.id);
+        analyticsRef.current.recordAttempt(nextBest);
+        analyticsRef.current.recordFailover(true);
+        return;
+      }
+
+      analyticsRef.current.recordFailover(false);
+      if ((category === "expired" || category === "auth") && data?.responseId) {
+        try {
+          await refreshCoreSource(data.responseId);
+          await loadSources();
+          return;
+        } catch {
+          // fall through to warning
+        }
+      }
+      setStreamWarning(`${message}. No healthy alternative servers available.`);
+    },
+    [normalizedSources, activeSourceId, data?.responseId, loadSources]
+  );
 
   const handleProgress = React.useCallback(
     (progress: number, duration: number) => {
@@ -285,9 +400,68 @@ export function WatchWorkspace({
               subtitles={data?.subtitles ?? []}
               posterUrl={backdropUrl}
               activeSubIdx={activeSubIdx}
+              switching={switching}
               onSubtitleChange={setActiveSubIdx}
               onProgress={handleProgress}
               onStreamError={(msg) => setStreamWarning(msg)}
+              onStreamFatal={handleStreamFatal}
+              onManifestLoaded={(ms) => {
+                setSwitching(false);
+                if (switchStartRef.current > 0) {
+                  analyticsRef.current.recordSwitch(
+                    "automatic",
+                    performance.now() - switchStartRef.current
+                  );
+                  switchStartRef.current = 0;
+                }
+                const current = normalizedSources.find(
+                  (s) => s.id === activeSourceId
+                );
+                if (current) {
+                  analyticsRef.current.recordManifestLoaded(ms, current);
+                }
+              }}
+              onFirstFrame={(ms) => {
+                setSwitching(false);
+                setStreamWarning(null);
+                const current = normalizedSources.find(
+                  (s) => s.id === activeSourceId
+                );
+                if (current) {
+                  analyticsRef.current.recordFirstFrame(ms, current);
+                  const updated = recordPlaybackSuccess(current, ms);
+                  setNormalizedSources((prev) =>
+                    prev.map((s) => (s.id === updated.id ? updated : s))
+                  );
+                }
+              }}
+              onSegmentSpeed={(mbps) => {
+                const current = normalizedSources.find(
+                  (s) => s.id === activeSourceId
+                );
+                if (current) {
+                  analyticsRef.current.recordSegmentSpeed(mbps, current);
+                  const updated = recordSegmentSpeed(current, mbps);
+                  setNormalizedSources((prev) =>
+                    prev.map((s) => (s.id === updated.id ? updated : s))
+                  );
+                }
+              }}
+              onRebuffer={(durMs) => {
+                const current = normalizedSources.find(
+                  (s) => s.id === activeSourceId
+                );
+                if (current) {
+                  analyticsRef.current.recordRebuffer(durMs, current);
+                  const updated = recordRebuffer(current, durMs);
+                  setNormalizedSources((prev) =>
+                    prev.map((s) => (s.id === updated.id ? updated : s))
+                  );
+                }
+              }}
+              onQualityChange={() => {
+                analyticsRef.current.recordQualityChange();
+              }}
             />
           )}
 
@@ -406,13 +580,24 @@ export function WatchWorkspace({
                           >
                             {sources.map((src, idx) => {
                               const isActive = selectedSource?.url === src.url;
+                              const norm = normalizedSources.find(
+                                (n) => n.url === src.url
+                              );
+                              const healthStatus = norm?.health.status ?? "unknown";
                               return (
                                 <button
                                   key={`${provider.id}-${idx}-${src.url}`}
                                   type="button"
                                   onClick={() => {
                                     setStreamWarning(null);
+                                    switchStartRef.current = performance.now();
+                                    setSwitching(true);
                                     setSelectedSource(src);
+                                    if (norm) {
+                                      setActiveSourceId(norm.id);
+                                      analyticsRef.current.recordAttempt(norm);
+                                    }
+                                    analyticsRef.current.recordSwitch("manual", 0);
                                   }}
                                   className={cn(
                                     "m3-state-layer flex w-full items-center justify-between rounded-md px-3 py-2.5 text-left transition-all",

@@ -21,6 +21,13 @@ import {
   VolumeX,
 } from "lucide-react";
 import type { Source, Subtitle } from "@/lib/types";
+import { buildHlsConfig, getDeviceProfile } from "@/lib/streaming/device-profile";
+import { classifyHlsError } from "@/lib/streaming/error-classifier";
+import type {
+  AudioTrackOption,
+  ErrorCategory,
+  QualityLevel,
+} from "@/lib/streaming/types";
 import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
 
@@ -29,9 +36,16 @@ interface VideoPlayerProps {
   subtitles: Subtitle[];
   posterUrl?: string | null;
   activeSubIdx?: number;
+  switching?: boolean;
   onSubtitleChange?: (idx: number) => void;
   onProgress?: (currentTime: number, duration: number) => void;
   onStreamError?: (message: string) => void;
+  onStreamFatal?: (category: ErrorCategory, message: string) => void;
+  onManifestLoaded?: (latencyMs: number) => void;
+  onFirstFrame?: (startupMs: number) => void;
+  onSegmentSpeed?: (mbps: number) => void;
+  onRebuffer?: (durationMs: number) => void;
+  onQualityChange?: () => void;
 }
 
 function formatTime(sec: number): string {
@@ -57,9 +71,16 @@ export function VideoPlayer({
   subtitles,
   posterUrl,
   activeSubIdx: controlledSubIdx,
+  switching = false,
   onSubtitleChange,
   onProgress,
   onStreamError,
+  onStreamFatal,
+  onManifestLoaded,
+  onFirstFrame,
+  onSegmentSpeed,
+  onRebuffer,
+  onQualityChange,
 }: VideoPlayerProps) {
   const containerRef = React.useRef<HTMLDivElement>(null);
   const pathname = usePathname();
@@ -98,8 +119,21 @@ export function VideoPlayer({
   const [subBg, setSubBg] = React.useState<"shadow" | "box" | "opaque">("box");
   const [showSettings, setShowSettings] = React.useState<boolean>(false);
   const [settingsTab, setSettingsTab] = React.useState<
-    "main" | "speed" | "captions"
+    "main" | "speed" | "captions" | "quality" | "audio"
   >("main");
+  const [qualityLevels, setQualityLevels] = React.useState<QualityLevel[]>([]);
+  const [selectedQuality, setSelectedQuality] = React.useState<number>(-1);
+  const [audioTracks, setAudioTracks] = React.useState<AudioTrackOption[]>([]);
+  const [selectedAudioTrack, setSelectedAudioTrack] = React.useState<number>(-1);
+
+  const resumeTimeRef = React.useRef<number>(0);
+  const wasPlayingRef = React.useRef<boolean>(false);
+  const loadStartRef = React.useRef<number>(0);
+  const rebufferStartRef = React.useRef<number | null>(null);
+  const retryCountRef = React.useRef<{ network: number; media: number }>({
+    network: 0,
+    media: 0,
+  });
 
   const hideTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -232,53 +266,164 @@ export function VideoPlayer({
 
   // Attach HLS or native source
   React.useEffect(() => {
+  // Initialize or reuse HLS / video source with position restoration
+  React.useEffect(() => {
     const video = videoRef.current;
     if (!video || !source || source.type === "embed" || !isRouteActive) return;
 
-    if (hlsRef.current) {
-      hlsRef.current.destroy();
-      hlsRef.current = null;
+    // Capture current playback position & state before switching
+    if (video.currentTime > 0 && Number.isFinite(video.currentTime)) {
+      resumeTimeRef.current = video.currentTime;
     }
+    wasPlayingRef.current = !video.paused || wasPlayingRef.current;
+    loadStartRef.current = performance.now();
+    retryCountRef.current = { network: 0, media: 0 };
+    setQualityLevels([]);
+    setSelectedQuality(-1);
+    setAudioTracks([]);
+    setSelectedAudioTrack(-1);
 
     const isHls =
       source.type === "hls" || source.url.toLowerCase().includes(".m3u8");
 
-    if (isHls && Hls.isSupported()) {
-      const hls = new Hls({
-        enableWorker: true,
-        lowLatencyMode: false,
-      });
-      hlsRef.current = hls;
-      hls.loadSource(source.url);
-      hls.attachMedia(video);
-      hls.on(Hls.Events.MANIFEST_PARSED, () => {
-        setBuffering(false);
-        video.play().catch(() => {});
-      });
-      hls.on(Hls.Events.ERROR, (_event, data) => {
-        if (data.fatal) {
-          setBuffering(false);
-          onStreamError?.(
-            `HLS playback error (${data.details}). Try switching provider.`
-          );
+    const restorePosition = () => {
+      const targetTime = resumeTimeRef.current;
+      if (targetTime > 1 && Number.isFinite(video.duration)) {
+        const clamped = Math.min(targetTime, Math.max(0, video.duration - 1));
+        if (clamped > 0) {
+          video.currentTime = clamped;
         }
-      });
-    } else {
-      video.src = source.url;
-      video.load();
-      video.play().catch(() => {});
-    }
+      }
+      if (wasPlayingRef.current || targetTime === 0) {
+        video.play().catch(() => {});
+      }
+    };
 
-    return () => {
+    if (isHls && Hls.isSupported()) {
+      let hls = hlsRef.current;
+      if (!hls) {
+        const profile = getDeviceProfile();
+        hls = new Hls(buildHlsConfig(profile));
+        hlsRef.current = hls;
+        hls.attachMedia(video);
+      } else {
+        hls.stopLoad();
+      }
+
+      const onManifestParsed = () => {
+        setBuffering(false);
+        const manifestMs = Math.round(performance.now() - loadStartRef.current);
+        onManifestLoaded?.(manifestMs);
+
+        const levels: QualityLevel[] = hls!.levels.map((lvl, idx) => ({
+          index: idx,
+          height: lvl.height || 0,
+          width: lvl.width || 0,
+          bitrate: lvl.bitrate || 0,
+          label: lvl.height
+            ? `${lvl.height}p`
+            : `${Math.round((lvl.bitrate || 0) / 1000)} kbps`,
+        }));
+        setQualityLevels(levels);
+        restorePosition();
+      };
+
+      const onLevelSwitched = () => {
+        onQualityChange?.();
+      };
+
+      const onAudioTracksUpdated = () => {
+        const tracks: AudioTrackOption[] = hls!.audioTracks.map((t, idx) => ({
+          id: idx,
+          name: t.name || t.lang || `Track ${idx + 1}`,
+          lang: t.lang || "und",
+        }));
+        setAudioTracks(tracks);
+        setSelectedAudioTrack(hls!.audioTrack);
+      };
+
+      const onFragLoaded = (
+        _evt: unknown,
+        data: { frag?: { stats?: { total?: number; loading?: { start?: number; end?: number } } } }
+      ) => {
+        const stats = data.frag?.stats;
+        if (stats?.total && stats.loading?.start && stats.loading?.end) {
+          const durationSec = (stats.loading.end - stats.loading.start) / 1000;
+          if (durationSec > 0) {
+            const mbps = (stats.total * 8) / (durationSec * 1_000_000);
+            onSegmentSpeed?.(mbps);
+          }
+        }
+      };
+
+      const onError = (_event: unknown, data: import("hls.js").ErrorData) => {
+        if (!data.fatal) return;
+        const classified = classifyHlsError(data);
+
+        if (
+          classified.action === "recover_media" &&
+          retryCountRef.current.media < 1
+        ) {
+          retryCountRef.current.media += 1;
+          hls!.recoverMediaError();
+          return;
+        }
+        if (
+          classified.action === "retry" &&
+          retryCountRef.current.network < 2
+        ) {
+          retryCountRef.current.network += 1;
+          hls!.startLoad();
+          return;
+        }
+
+        setBuffering(false);
+        onStreamFatal?.(classified.category, classified.message);
+        onStreamError?.(
+          `${classified.message}. Switching to another server...`
+        );
+      };
+
+      hls.on(Hls.Events.MANIFEST_PARSED, onManifestParsed);
+      hls.on(Hls.Events.LEVEL_SWITCHED, onLevelSwitched);
+      hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, onAudioTracksUpdated);
+      hls.on(Hls.Events.FRAG_LOADED, onFragLoaded);
+      hls.on(Hls.Events.ERROR, onError);
+
+      hls.loadSource(source.url);
+
+      return () => {
+        hls?.off(Hls.Events.MANIFEST_PARSED, onManifestParsed);
+        hls?.off(Hls.Events.LEVEL_SWITCHED, onLevelSwitched);
+        hls?.off(Hls.Events.AUDIO_TRACKS_UPDATED, onAudioTracksUpdated);
+        hls?.off(Hls.Events.FRAG_LOADED, onFragLoaded);
+        hls?.off(Hls.Events.ERROR, onError);
+      };
+    } else {
       if (hlsRef.current) {
         hlsRef.current.destroy();
         hlsRef.current = null;
       }
-      video.pause();
-      video.removeAttribute("src");
+      video.src = source.url;
       video.load();
-    };
-  }, [source, onStreamError, isRouteActive]);
+      const onLoadedMetadata = () => restorePosition();
+      video.addEventListener("loadedmetadata", onLoadedMetadata, { once: true });
+      return () => {
+        video.removeEventListener("loadedmetadata", onLoadedMetadata);
+        video.pause();
+        video.removeAttribute("src");
+        video.load();
+      };
+    }
+  }, [
+    source,
+    isRouteActive,
+    onStreamError,
+    onStreamFatal,
+    onManifestLoaded,
+    onSegmentSpeed,
+    onQualityChange,
+  ]);
 
   // Fullscreen listener
   React.useEffect(() => {
@@ -421,7 +566,27 @@ export function VideoPlayer({
         onClick={togglePlay}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
-        onWaiting={() => setBuffering(true)}
+        onLoadedData={() => {
+          if (loadStartRef.current > 0) {
+            onFirstFrame?.(Math.round(performance.now() - loadStartRef.current));
+          }
+        }}
+        onWaiting={() => {
+          setBuffering(true);
+          if (rebufferStartRef.current === null) {
+            rebufferStartRef.current = performance.now();
+          }
+        }}
+        onPlaying={() => {
+          setBuffering(false);
+          if (rebufferStartRef.current !== null) {
+            const dur = Math.round(performance.now() - rebufferStartRef.current);
+            rebufferStartRef.current = null;
+            if (dur > 150) {
+              onRebuffer?.(dur);
+            }
+          }
+        }}
         onCanPlay={() => setBuffering(false)}
         onTimeUpdate={(e) => {
           const v = e.currentTarget;
@@ -521,6 +686,38 @@ export function VideoPlayer({
           >
             {settingsTab === "main" && (
               <div className="space-y-1">
+                {qualityLevels.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSettingsTab("quality")}
+                    className="m3-state-layer flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left m3-body-medium transition-colors hover:bg-surface-container-highest"
+                  >
+                    <span className="m3-label-large text-on-surface">
+                      Quality
+                    </span>
+                    <span className="inline-flex items-center gap-1 m3-label-large text-primary">
+                      {selectedQuality === -1
+                        ? "Auto"
+                        : qualityLevels[selectedQuality]?.label ?? "Auto"}
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </span>
+                  </button>
+                )}
+                {audioTracks.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => setSettingsTab("audio")}
+                    className="m3-state-layer flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left m3-body-medium transition-colors hover:bg-surface-container-highest"
+                  >
+                    <span className="m3-label-large text-on-surface">
+                      Audio
+                    </span>
+                    <span className="inline-flex max-w-[120px] items-center gap-1 truncate m3-label-large text-primary">
+                      {audioTracks[selectedAudioTrack]?.name ?? "Default"}
+                      <ChevronRight className="h-3.5 w-3.5 shrink-0" />
+                    </span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setSettingsTab("speed")}
@@ -568,6 +765,93 @@ export function VideoPlayer({
                     {loop ? "On" : "Off"}
                   </span>
                 </button>
+              </div>
+            )}
+
+            {settingsTab === "quality" && (
+              <div className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() => setSettingsTab("main")}
+                  className="mb-1 flex w-full items-center gap-1.5 border-b border-outline-variant px-2.5 py-2 m3-label-large text-on-surface-variant hover:text-on-surface"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                  Quality
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedQuality(-1);
+                    if (hlsRef.current) hlsRef.current.currentLevel = -1;
+                    setSettingsTab("main");
+                  }}
+                  className={cn(
+                    "m3-state-layer flex w-full items-center justify-between rounded-lg px-3 py-2 m3-body-medium transition-colors",
+                    selectedQuality === -1
+                      ? "bg-primary-container text-on-primary-container"
+                      : "hover:bg-surface-container-highest"
+                  )}
+                >
+                  <span>Auto (ABR)</span>
+                  {selectedQuality === -1 && <Check className="h-4 w-4" />}
+                </button>
+                {qualityLevels.map((lvl) => (
+                  <button
+                    key={lvl.index}
+                    type="button"
+                    onClick={() => {
+                      setSelectedQuality(lvl.index);
+                      if (hlsRef.current) hlsRef.current.currentLevel = lvl.index;
+                      setSettingsTab("main");
+                    }}
+                    className={cn(
+                      "m3-state-layer flex w-full items-center justify-between rounded-lg px-3 py-2 m3-body-medium transition-colors",
+                      selectedQuality === lvl.index
+                        ? "bg-primary-container text-on-primary-container"
+                        : "hover:bg-surface-container-highest"
+                    )}
+                  >
+                    <span>{lvl.label}</span>
+                    {selectedQuality === lvl.index && (
+                      <Check className="h-4 w-4" />
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {settingsTab === "audio" && (
+              <div className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() => setSettingsTab("main")}
+                  className="mb-1 flex w-full items-center gap-1.5 border-b border-outline-variant px-2.5 py-2 m3-label-large text-on-surface-variant hover:text-on-surface"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                  Audio Track
+                </button>
+                {audioTracks.map((track) => (
+                  <button
+                    key={track.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedAudioTrack(track.id);
+                      if (hlsRef.current) hlsRef.current.audioTrack = track.id;
+                      setSettingsTab("main");
+                    }}
+                    className={cn(
+                      "m3-state-layer flex w-full items-center justify-between rounded-lg px-3 py-2 m3-body-medium transition-colors",
+                      selectedAudioTrack === track.id
+                        ? "bg-primary-container text-on-primary-container"
+                        : "hover:bg-surface-container-highest"
+                    )}
+                  >
+                    <span className="truncate">{track.name}</span>
+                    {selectedAudioTrack === track.id && (
+                      <Check className="h-4 w-4 shrink-0" />
+                    )}
+                  </button>
+                ))}
               </div>
             )}
 
